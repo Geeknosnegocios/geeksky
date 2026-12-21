@@ -344,6 +344,7 @@ function releaseDisplay() {
   current?.getTracks().forEach((t) => t.stop());
 }
 function reset() {
+  if (voice) hush();
   version++;
   releaseDisplay();
   clearTimeout(audioTimer);
@@ -660,8 +661,41 @@ function record(seconds) {
   announce(said);
   recordTimer = setInterval(tick, 500);
 }
+// Speaks with a voice installed in the system. Nothing leaves the computer.
+const speaker = globalThis.speechSynthesis;
+function say(text) {
+  if (!speaker) return;
+  const words = new SpeechSynthesisUtterance(text);
+  const wanted = prefs.language === "auto" ? prefs.locale : prefs.language;
+  const base = (wanted || "pt").split("-")[0];
+  words.lang = base === "pt" ? "pt-BR" : wanted;
+  const voices = speaker
+    .getVoices()
+    .filter((v) => v.localService && v.lang.startsWith(base));
+  // Someone without a voice for their language still reads the answer.
+  if (!voices.length) return;
+  words.voice = voices.find((v) => /natural/i.test(v.name)) || voices[0];
+  words.rate = 1.2;
+  words.onstart = () => sky.send("speaking", true);
+  words.onend = words.onerror = () => {
+    if (!speaker.pending) sky.send("speaking", false);
+  };
+  speaker.speak(words);
+}
+speaker?.getVoices();
+function hush() {
+  if (!speaker) return;
+  speaker.cancel();
+  sky.send("speaking", false);
+}
 sky.on("ui", async (name, data) => {
   switch (name) {
+    case "say":
+      say(data);
+      break;
+    case "hush":
+      hush();
+      break;
     case "prefs":
       applyPrefs(data);
       break;

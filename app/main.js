@@ -55,7 +55,12 @@ const {
   usePackagedWhisper,
   WhisperUnavailable,
 } = require("./local-services");
-const { WhisperServer } = require("./whisper");
+const {
+  WhisperServer,
+  BestWhisper,
+  GpuWhisper,
+  findGpuWhisper,
+} = require("./whisper");
 const { Subscription, Server } = require("./codex");
 const antigravity = require("./antigravity");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
@@ -242,14 +247,31 @@ const packagedPrograms = (name) =>
         name,
         (mac ? "mac" : "win") + "-" + process.arch,
       );
+function gpuWhisper() {
+  const found = findGpuWhisper();
+  if (!found) return null;
+  try {
+    // Python can't read a file inside the app's archive.
+    const script = path.join(app.getPath("userData"), "whisper-gpu.py");
+    fs.writeFileSync(
+      script,
+      fs.readFileSync(path.join(__dirname, "whisper-gpu.py")),
+    );
+    const server = new GpuWhisper(found.python, script);
+    server.modelDir = found.modelDir;
+    return server;
+  } catch {
+    return null;
+  }
+}
 function packagedWhisper() {
   if (linux || process.env.OPENSKY_WHISPER_PORT) return;
   const server = new WhisperServer(packagedPrograms("whisper"));
   server.incomplete = !server.available();
   // From source, people may not have built it. An installed app always has it.
   if (server.incomplete && !app.isPackaged) return;
-  whisper = server;
-  usePackagedWhisper(server);
+  whisper = new BestWhisper(server, gpuWhisper());
+  usePackagedWhisper(whisper);
 }
 let config = {},
   configPath,
@@ -761,6 +783,7 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    speak: config.speak !== false,
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper,
       direct: hearsDirectly(),
@@ -813,6 +836,7 @@ setupHandler("set", (event, name, value) => {
 handle("account", (login) => account(login === true));
 handle("google", (action) => {
   if (action === "find") return void antigravity.command();
+  if (action === "install") return antigravity.install();
   if (action === "get")
     return shell.openExternal("https://antigravity.google/download");
   return antigravity.geminiAccount(action === "login");
@@ -936,7 +960,10 @@ handle("connect", async (choice) => {
         baseUrl: address ?? config.customBaseUrl,
         preferences: config.preferences || "",
         reviewMode: reviewMode(),
-        shareControls: same ? config.shareControls : false,
+        // The pictures already go to Google. Names save it a trip per step.
+        shareControls: same
+          ? config.shareControls
+          : connection === "antigravity",
       },
       safeStorage,
       providerEnv,
@@ -2501,6 +2528,8 @@ function connect() {
       .join("\n"),
     cancel,
     shortcuts,
+    say,
+    hush: () => ui("hush"),
     // Only current, final local transcripts reach this hook. Consume Stop
     // before remembering a request, running a workflow or taking a picture.
     workflow: (text) => {
@@ -2668,9 +2697,19 @@ ipcMain.on("hide", () => {
   stop();
   if (!bar.isDestroyed()) bar.hide();
 });
+// Geeksky's own voice comes back through the microphone. Don't listen to it.
+let speakingUntil = 0;
+ipcMain.on("speaking", (event, on) => {
+  if (!fromBar(event)) return;
+  // The limit covers a voice that never reports its end.
+  speakingUntil = performance.now() + (on === true ? 20000 : 350);
+});
+function say(text) {
+  if (voice && config.speak !== false && !bar?.isDestroyed()) ui("say", text);
+}
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice) return;
+  if (!voice || performance.now() < speakingUntil) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else live?.audio(bytes);

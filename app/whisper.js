@@ -1,6 +1,6 @@
 const childProcess = require("node:child_process");
 const { randomBytes } = require("node:crypto");
-const { existsSync } = require("node:fs");
+const { existsSync, readdirSync } = require("node:fs");
 const { createServer } = require("node:net");
 const { join } = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
@@ -181,7 +181,71 @@ class WhisperServer extends PackagedServer {
     await res.arrayBuffer();
   }
 }
+// A much better model, on the graphics card, when this PC already has
+// faster-whisper and large-v3-turbo. Nothing is downloaded for it.
+class GpuWhisper extends WhisperServer {
+  constructor(dir, script, options) {
+    super(dir, { ...options, list: ["python.exe"] });
+    this.script = script;
+  }
+  args(port, path) {
+    return [this.script, String(port), path, this.modelDir];
+  }
+}
+function findGpuWhisper(env = process.env) {
+  if (process.platform !== "win32" || !env.LOCALAPPDATA) return null;
+  const list = (dir) => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  const hub = join(env.USERPROFILE || "", ".cache", "huggingface", "hub");
+  const models = list(hub)
+    .filter((name) => /^models--.*faster-whisper-large-v3-turbo$/.test(name))
+    .flatMap((name) => {
+      const dir = join(hub, name, "snapshots");
+      return list(dir).map((id) => join(dir, id));
+    });
+  const modelDir = models.find((dir) => existsSync(join(dir, "model.bin")));
+  const programs = join(env.LOCALAPPDATA, "Programs", "Python");
+  const python = list(programs)
+    .sort()
+    .reverse()
+    .map((name) => join(programs, name))
+    .find((dir) =>
+      existsSync(join(dir, "Lib", "site-packages", "faster_whisper")),
+    );
+  return modelDir && python ? { modelDir, python } : null;
+}
+// Tries the card once. Anything wrong there falls back to the packaged one.
+class BestWhisper {
+  constructor(packaged, gpu) {
+    Object.assign(this, { packaged, gpu });
+  }
+  get incomplete() {
+    return !this.gpu && this.packaged.incomplete;
+  }
+  async start() {
+    if (this.gpu)
+      try {
+        return await this.gpu.start();
+      } catch {
+        this.gpu.close();
+        this.gpu = null;
+      }
+    return this.packaged.start();
+  }
+  close() {
+    this.gpu?.close();
+    this.packaged.close();
+  }
+}
 module.exports = {
+  BestWhisper,
+  GpuWhisper,
+  findGpuWhisper,
   PackagedServer,
   WhisperServer,
   files,

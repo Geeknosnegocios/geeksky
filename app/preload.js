@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("sky", {
         "hide",
         "result",
         "audio",
+        "speaking",
         "command",
         "next",
         "warm",

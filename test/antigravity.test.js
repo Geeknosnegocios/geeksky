@@ -4,8 +4,11 @@ const { EventEmitter } = require("node:events");
 const { PassThrough } = require("node:stream");
 const {
   Antigravity,
+  GeminiAccount,
+  Talker,
   ToolServer,
   geminiModels,
+  install,
   untilNextLook,
 } = require("../app/antigravity");
 const { named } = require("../app/controls/cost");
@@ -201,4 +204,142 @@ test("a click planned after typing waits for a new screen", async (t) => {
     },
   });
   assert.match((await call).content[0].text, /first 2 step/);
+});
+
+// Drives the account client by hand, with no program behind it.
+function conversation(t, overrides = {}) {
+  const log = [];
+  class Quiet {
+    sessionId = "s1";
+    open = async () => "gemini-4-hydrogen-low";
+    request = async (method, params) => {
+      log.push([method, params]);
+      return { turn: { id: "t" + log.length } };
+    };
+    send = (msg) => log.push(["send", msg]);
+    close() {}
+  }
+  const client = new GeminiAccount(
+    "",
+    {
+      status() {},
+      arm() {},
+      prepare() {},
+      cancel: () => log.push(["cancel"]),
+      frame: async () => "data:image/jpeg;base64,AAAA",
+      act: async () => "Executed",
+      say: (text) => log.push(["say", text]),
+      done: (text) => log.push(["done", text]),
+      error: (text) => log.push(["error", text]),
+      workflow: (text) => void log.push(["workflow", text]),
+      partial() {},
+      ...overrides,
+    },
+    Quiet,
+  );
+  t.after(() => client.close());
+  const hear = (text) => {
+    const controller = new AbortController();
+    client.speech.start();
+    client.speech.submit("audio", {
+      controller,
+      last: true,
+      result: Promise.resolve(text),
+    });
+    return wait();
+  };
+  const event = (method, params, id) =>
+    client.receive({
+      id,
+      method,
+      params: { threadId: "s1", turnId: client.current.id, ...params },
+    });
+  return { client, log, hear, event, names: () => log.map(([name]) => name) };
+}
+
+test("talking during a task joins it instead of stopping it", async (t) => {
+  const { client, log, hear, event, names } = conversation(t);
+  await client.ask("preenche o nome");
+  await hear("e coloca o sobrenome também");
+  assert.ok(!names().includes("cancel"));
+  assert.equal(client.takeNotes(), "e coloca o sobrenome também");
+  await hear("usa letra maiúscula");
+  await event("item/agentMessage/delta", { delta: "Pronto, terminei." });
+  await event("turn/completed", { turn: { status: "completed" } });
+  await wait();
+  // Nobody answered that yet, so it becomes the next request.
+  const starts = log.filter(([name]) => name === "turn/start");
+  assert.equal(starts.length, 2);
+  assert.equal(starts[1][1].input.at(-1).text, "usa letra maiúscula");
+  assert.ok(!names().includes("done"));
+});
+
+test("saying stop during a task reaches Stop at once", async (t) => {
+  const { client, log, hear } = conversation(t);
+  await client.ask("preenche o nome");
+  await hear("Pare!");
+  assert.deepEqual(log.at(-1), ["workflow", "Pare!"]);
+  assert.equal(client.takeNotes(), "");
+});
+
+test("when it isn't working, speech starts a request as before", async (t) => {
+  const { log, hear, names } = conversation(t);
+  await hear("qual é o título desta página?");
+  assert.ok(names().includes("cancel"));
+  assert.equal(
+    log.find(([name]) => name === "turn/start")[1].input.at(-1).text,
+    "qual é o título desta página?",
+  );
+});
+
+test("sentences are spoken once, without markup, and before each step", async (t) => {
+  const said = [];
+  const talker = new Talker((text) => said.push(text));
+  talker.add("Vou abrir o **menu");
+  talker.add("**. Depois ");
+  talker.add("salvo\n- item");
+  talker.flush();
+  assert.deepEqual(said, ["Vou abrir o menu.", "Depois salvo", "item"]);
+  const { client, log, event } = conversation(t);
+  await client.ask("salva");
+  await event("item/agentMessage/delta", { delta: "Vou salvar" });
+  await event(
+    "item/tool/call",
+    {
+      tool: "desktop",
+      arguments: { steps: [{ action: "wait", effect: "none" }] },
+    },
+    "c1",
+  );
+  await event("item/agentMessage/delta", { delta: "Salvei." });
+  await event("turn/completed", { turn: { status: "completed" } });
+  assert.deepEqual(
+    log.filter(([name]) => name === "say").map(([, text]) => text),
+    ["Vou salvar", "Salvei."],
+  );
+  assert.deepEqual(log.at(-1), ["done", "Salvei."]);
+});
+
+test("a missing Antigravity is installed from Google's own package", async (t) => {
+  agent(t);
+  let run;
+  const child = new EventEmitter();
+  const done = install((program, args) => {
+    run = [program, ...args].join(" ");
+    return child;
+  });
+  child.emit("exit", 0);
+  await done;
+  assert.match(
+    run,
+    /^winget install --id Google\.AntigravityCLI --exact --source winget/,
+  );
+  await assert.rejects(
+    install(() => {
+      const broken = new EventEmitter();
+      setImmediate(() => broken.emit("error", Error("ENOENT")));
+      return broken;
+    }),
+    /Install the Antigravity CLI/,
+  );
 });

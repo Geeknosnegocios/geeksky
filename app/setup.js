@@ -389,7 +389,9 @@ const screens = {
     const find = line(
       "go",
       tr("Find Antigravity"),
-      tr("Google’s own program, which keeps your sign-in"),
+      tr(
+        "From Google. Installed for you if it’s missing, under Google’s terms.",
+      ),
     );
     const sign = line(
       "",
@@ -417,7 +419,13 @@ const screens = {
     const mine = token;
     const current = () => mine === token;
     try {
-      await sky.invoke("google", "find");
+      try {
+        await sky.invoke("google", "find");
+      } catch {
+        if (!current()) return;
+        find.lastChild.textContent = tr("Installing…");
+        await sky.invoke("google", "install");
+      }
       if (!current()) return;
       find.state("ok", tr("Found"));
       sign.state("go", tr("Waiting for you"));

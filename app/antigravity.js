@@ -12,6 +12,7 @@ const { Subscription } = require("./codex");
 const { desktopTool } = require("./zoom");
 const { instructions } = require("./realtime");
 const { takeProviderEnvironment } = require("./providers");
+const { spokenStop } = require("./languages");
 
 const missing =
   "Install the Antigravity CLI from Google first, then try again.";
@@ -44,6 +45,39 @@ function command(env = process.env) {
     if (fs.existsSync(join(dir, name))) return join(dir, name);
   throw Error(missing);
 }
+
+// Google's own package, from Microsoft's catalog.
+function install(launch = spawn) {
+  return new Promise((resolve, reject) => {
+    const failed = () => reject(Error(missing));
+    const child = launch(
+      "winget",
+      [
+        ...["install", "--id", "Google.AntigravityCLI", "--exact"],
+        ...["--source", "winget", "--silent", "--disable-interactivity"],
+        "--accept-package-agreements",
+        "--accept-source-agreements",
+      ],
+      { windowsHide: true, stdio: "ignore", timeout: 600000 },
+    );
+    child.once("error", failed);
+    child.once("exit", () => {
+      try {
+        command();
+        resolve();
+      } catch {
+        failed();
+      }
+    });
+  });
+}
+
+// Controls arrive as text with each picture. Their centers are enough to act.
+const plain = (text) =>
+  text.replace(
+    / For a clear match in this image prefer click_control[\s\S]*?Never guess or reuse a ref\./,
+    " Click a control at its center x and y.",
+  );
 
 // A click has to be chosen on the screen it lands on. Gemini often plans one
 // more after typing. Run what comes before it, then let it look again.
@@ -142,7 +176,8 @@ class ToolServer {
 
 const content = (items = []) =>
   items.map((item) => {
-    if (item.type !== "inputImage") return { type: "text", text: item.text };
+    if (item.type !== "inputImage")
+      return { type: "text", text: plain(item.text) };
     const [, mimeType, data] = /^data:([^;]+);base64,(.*)$/s.exec(
       item.imageUrl,
     );
@@ -327,6 +362,12 @@ class Antigravity {
     this.calls.delete(id);
     if (!call) return;
     const items = content(result.contentItems);
+    const said = this.overheard?.();
+    if (said)
+      items.unshift({
+        type: "text",
+        text: `While you worked, the user said: ${JSON.stringify(said)}. Answer that in one short sentence, then continue or adapt the task.`,
+      });
     if (call.ran && result.success)
       items.unshift({
         type: "text",
@@ -353,7 +394,7 @@ class Antigravity {
             sessionId: this.sessionId,
             prompt: params.input.map((part) => {
               if (part.type === "text")
-                return { type: "text", text: part.text };
+                return { type: "text", text: plain(part.text) };
               const [image] = content([
                 { type: "inputImage", imageUrl: part.url },
               ]);
@@ -413,22 +454,121 @@ function geminiModels(list) {
     .sort((a, b) => rank(a.id) - rank(b.id));
 }
 
+// Splits streamed text into sentences, so each is spoken as soon as it's whole.
+class Talker {
+  constructor(say) {
+    this.say = say;
+    this.text = "";
+  }
+  add(delta) {
+    this.text += delta;
+    let end;
+    while ((end = /[.!?…:](?=\s)|\n/.exec(this.text))) {
+      this.speak(this.text.slice(0, end.index + 1));
+      this.text = this.text.slice(end.index + 1);
+    }
+  }
+  flush() {
+    this.speak(this.text);
+    this.text = "";
+  }
+  speak(text) {
+    const words = text
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/https?:\/\/\S+/g, "")
+      .replace(/[*_`#>|~]+/g, "")
+      .replace(/^\s*[-•]\s+/, "")
+      .trim();
+    if (/[\p{L}\p{N}]/u.test(words)) this.say?.(words.slice(0, 400));
+  }
+}
+
 class GeminiAccount extends Subscription {
   connecting = "Connecting to Google…";
   constructor(key, callbacks, Transport = Antigravity) {
     // Sound always becomes text on this computer.
     super(key, { ...callbacks, localVoice: true }, Transport);
+    this.notes = [];
+    this.talker = new Talker(this.say);
+    this.server.overheard = () => this.takeNotes();
+    const { start, submit } = this.speech;
+    // Talking to it while it works is a conversation, not an interruption.
+    this.speech.start = () => {
+      if (!this.working) start();
+    };
+    this.speech.submit = (audio, pending) => {
+      if (!this.working) return submit(audio, pending);
+      this.overhear(audio, pending).catch(() => {});
+    };
+    const { done } = this;
+    this.done = (message) => {
+      this.working = false;
+      const said = this.takeNotes();
+      if (!said) return done(message);
+      this.ask(said).catch((e) => this.fail(e.message));
+    };
+  }
+  takeNotes() {
+    return this.notes.splice(0).join(" ");
+  }
+  async overhear(audio, pending) {
+    const g = this.generation;
+    const { signal } = pending?.controller ?? new AbortController();
+    const text = await this.speech.transcript(audio, signal, pending);
+    if (!text || this.closed || g !== this.generation) return;
+    this.partial?.(text);
+    // Stop can't wait for the next step.
+    if (spokenStop(text)) return this.workflow?.(text);
+    this.notes.push(text);
+    // It finished while Whisper was still writing this down.
+    if (!this.working) this.ask(this.takeNotes()).catch(() => {});
+  }
+  async ask(text, audio, pending) {
+    const g = this.generation;
+    this.working = true;
+    try {
+      return await super.ask(text, audio, pending);
+    } finally {
+      // Nothing was sent, such as after a quick command or silence.
+      if (g === this.generation && !this.current) this.working = false;
+    }
+  }
+  async receive(msg) {
+    const mine = this.current && msg.params?.turnId === this.current.id;
+    if (mine && msg.method === "item/agentMessage/delta")
+      this.talker.add(msg.params.delta);
+    if (mine && msg.method === "item/tool/call") {
+      this.talker.flush();
+      // What it said before a step isn't part of the final answer.
+      this.current.reply = "";
+    }
+    if (mine && msg.method === "turn/completed") this.talker.flush();
+    return super.receive(msg);
+  }
+  interrupt() {
+    this.working = false;
+    this.notes = [];
+    if (this.talker) this.talker.text = "";
+    this.hush?.();
+    super.interrupt();
+  }
+  close() {
+    this.working = false;
+    this.notes = [];
+    super.close();
   }
   async start() {
-    const tool = desktopTool(this);
+    // Centers from the list work in one call with typing. A ref would not.
+    const tool = desktopTool({ zoom: this.zoom });
     this.selected?.(
       await this.server.open(
         tool,
         [
           instructions,
           `Your only tool is "${tool.name}" on the MCP server "geeksky". Call it directly with this input schema, without reading any schema file first: ${JSON.stringify(tool.parameters)}`,
-          "In one call, never put a click after another click, typing, key press, scroll or app launch: it needs a new screenshot.",
-          "The first screenshot is attached to the message. After each desktop call the new screenshot arrives as a saved media file: open that one file once and look at it before you act again or say it worked. Open no other file. Never use shell, browser, other tools or agents. Do not write plans, tasks or artifacts.",
+          "Be quick. Put everything that fits in one call, such as a click on a field followed by typing. In one call, never put a click after another click, typing, key press, scroll or app launch: it needs a new screenshot.",
+          "The first screenshot is attached to the message. After each desktop call you get a fresh text list of the controls on screen, and the new screenshot as a saved media file. When the list shows what you need for the next step, act right away without opening the file. Open that one file only when the list isn't enough, or to check a result you can't confirm otherwise. Open no other file. Never use shell, browser, other tools or agents. Do not write plans, tasks or artifacts.",
+          "You and the user are talking while you work. In the same reply as each desktop call, first write one short, natural sentence about what you're doing. It is read out loud, so no markdown, lists or coordinates. If the user only wants to chat or asks something, answer in one or two sentences without using the tool. Finish with one short sentence.",
           this.preferences,
         ]
           .filter(Boolean)
@@ -464,6 +604,8 @@ module.exports = {
   GeminiAccount,
   ToolServer,
   geminiAccount,
+  Talker,
+  install,
   geminiModels,
   untilNextLook,
   command,

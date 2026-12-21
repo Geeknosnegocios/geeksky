@@ -10,20 +10,17 @@ Controle o Windows por voz ou texto com o **Gemini da sua conta Google**. Você 
 
 ## Instalar
 
-1. Instale o **Antigravity CLI**, o programa oficial do Google que guarda o seu login. No PowerShell:
+1. Baixe o `Geeksky-…-win-x64-Setup.exe` em [Releases](https://github.com/Geeknosnegocios/geeksky/releases/latest) e abra. O instalador ainda não é assinado, então o Windows pode mostrar um aviso.
+2. Na configuração, escolha **Usar sua conta Google** e entre pelo navegador.
 
-   ```powershell
-   winget install --id Google.AntigravityCLI
-   ```
-
-2. Baixe o `Geeksky-…-win-x64-Setup.exe` em [Releases](https://github.com/Geeknosnegocios/geeksky/releases/latest) e abra. O instalador ainda não é assinado, então o Windows pode mostrar um aviso.
-3. Na configuração, escolha **Usar sua conta Google** e entre pelo navegador.
+O reconhecimento de voz já vem dentro. O **Antigravity CLI**, programa oficial do Google que guarda o seu login, é instalado sozinho nessa etapa se faltar, sob os termos do Google.
 
 Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravity. Dá para usar também ChatGPT, chave de API ou servidor próprio.
 
 ## Usar
 
 - **Ctrl + Espaço** abre a barra. Digite o pedido ou clique no microfone e fale.
+- **Converse enquanto ele trabalha.** O que você disser no meio da tarefa entra no próximo passo, e ele responde falando. Dá para desligar em **Configurações → Voz**.
 - **Esc** para tudo na hora. Dizer “pare” também funciona com o microfone ligado.
 - Mexeu no mouse, ele para e devolve o controle.
 - Antes de enviar, publicar, pagar ou apagar, ele pergunta. Em **Configurações → Perguntar antes** você pode exigir aprovação de cada clique.
@@ -34,7 +31,7 @@ Exemplos: “abre a calculadora”, “onde eu ligo as legendas?”, “preenche
 
 | O quê | Para onde |
 | --- | --- |
-| Sua voz | Fica no seu computador. O Whisper, incluído, transforma em texto |
+| Sua voz | Fica no seu computador. O Whisper, incluído, transforma em texto. Se o PC já tiver placa NVIDIA, `faster-whisper` e o modelo large-v3-turbo, ele usa esses |
 | Seus pedidos e os prints da tela | Google, pelo Antigravity, enquanto ele trabalha |
 | Seu login do Google | Fica no Antigravity. O Geeksky não lê nem guarda |
 

@@ -1,5 +1,11 @@
 // Brazilian Portuguese. Missing entries fall back to English.
 const portuguese = {
+  "Talk back while it works": "Responder falando enquanto trabalha",
+  "You can keep talking. Say “stop” to end the task.":
+    "Pode continuar conversando. Diga “pare” para encerrar a tarefa.",
+  "From Google. Installed for you if it’s missing, under Google’s terms.":
+    "Do Google. Se faltar, é instalado para você, sob os termos do Google.",
+  "Installing…": "Instalando…",
   "Replace text in “{name}”?": "Trocar o texto em “{name}”?",
   "Choose an option for “{name}”?": "Escolher uma opção em “{name}”?",
   "Inside “{scope}”.": "Dentro de “{scope}”.",
@@ -776,8 +782,6 @@ const portuguese = {
     "Gemini, com o plano que você já tem. Sem chave de API.",
   "Google isn’t connected yet": "O Google ainda não está conectado",
   "Find Antigravity": "Encontrar o Antigravity",
-  "Google’s own program, which keeps your sign-in":
-    "O programa do próprio Google, que guarda seu login",
   Found: "Encontrado",
   "Sign in with Google": "Entrar com o Google",
   "Pick the quickest Gemini": "Escolher o Gemini mais rápido",

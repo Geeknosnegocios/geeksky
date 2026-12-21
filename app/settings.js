@@ -417,6 +417,14 @@ const pages = {
           prefs.autoListen,
           attempt((on) => set("autoListen", on)),
         ),
+      prefs.voice &&
+        prefs.provider === "antigravity" &&
+        toggles(
+          tr("Talk back while it works"),
+          tr("You can keep talking. Say “stop” to end the task."),
+          prefs.speak !== false,
+          attempt((on) => set("speak", on)),
+        ),
       hearing(),
     ];
   },
