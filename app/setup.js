@@ -403,6 +403,11 @@ const screens = {
       tr("Pick the quickest Gemini"),
       tr("Needs to see the screen and answer quickly"),
     );
+    const talk = line(
+      "",
+      tr("Get Geeksky’s voice"),
+      tr("400 MB, in the background. You don’t have to wait."),
+    );
     const next = primary(tr("Continue"), after, { disabled: true });
     show(
       copy(
@@ -413,11 +418,17 @@ const screens = {
         ),
         true,
       ),
-      h(".card.in.d2", null, find, sign, pick),
+      h(".card.in.d2", null, find, sign, pick, talk),
       foot(next),
     );
     const mine = token;
     const current = () => mine === token;
+    onVoice = ({ ready, failed, percent }) => {
+      if (!current()) return;
+      if (ready) talk.state("ok", tr("Ready"));
+      else if (failed) talk.state("no", tr("Windows voice"));
+      else talk.state("go", percent + "%");
+    };
     try {
       try {
         await sky.invoke("google", "find");
@@ -442,6 +453,7 @@ const screens = {
       });
       if (!current()) return;
       pick.state("ok", name);
+      sky.invoke("google", "voice");
       view.querySelector("h1").textContent = tr("Google is connected");
       next.disabled = false;
       next.focus();
@@ -1441,6 +1453,7 @@ function coachButton(action) {
   coach(false);
 }
 
+let onVoice = () => {};
 let onConnector = () => {};
 sky.on((name, data) => {
   if (name === "prefs") prefs = data;
@@ -1451,6 +1464,7 @@ sky.on((name, data) => {
   } else if (name === "heard") heard(data);
   else if (name === "pressed") pressed();
   else if (name === "connector") onConnector(data);
+  else if (name === "voiceState") onVoice(data);
   else if (name === "onDevice" && step === "local") download?.(data);
   else if (name === "coach") coachButton(data);
   else if (name === "ended" && step === "practice") {

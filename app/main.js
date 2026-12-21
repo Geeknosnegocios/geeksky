@@ -12,6 +12,7 @@ const {
   ClipboardItem,
   nativeImage,
   shell,
+  utilityProcess,
 } = require("electron");
 // The request must survive failed session detection. Exit before registering
 // provider handlers or loading saved auto-listen preferences on any fallback.
@@ -63,6 +64,7 @@ const {
 } = require("./whisper");
 const { Subscription, Server } = require("./codex");
 const antigravity = require("./antigravity");
+const { Voices, names: voiceNames, standard } = require("./voices");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
 const { TrustedRouter, trustedRouterModels } = require("./trustedrouter");
@@ -784,6 +786,9 @@ function settings() {
     startedAtLogin,
     voice: config.voice !== false,
     speak: config.speak !== false,
+    voiceName: voiceName(),
+    voiceNames,
+    voiceState: voices?.state(),
     autoListen: listensOnOpen(config, {
       voiceHere: !!whisper,
       direct: hearsDirectly(),
@@ -835,6 +840,11 @@ setupHandler("set", (event, name, value) => {
 });
 handle("account", (login) => account(login === true));
 handle("google", (action) => {
+  if (action === "voice") {
+    readyVoice();
+    setup?.send("voiceState", voices.state());
+    return;
+  }
   if (action === "find") return void antigravity.command();
   if (action === "install") return antigravity.install();
   if (action === "get")
@@ -1310,7 +1320,10 @@ async function show({ listen = true } = {}) {
   guard.access.warm?.();
   ui("focus");
   // Signing in to the connection takes seconds. Start before they ask.
-  if (provider() === "antigravity") warm();
+  if (provider() === "antigravity") {
+    warm();
+    readyVoice();
+  }
   if (waylandOnly && previous?.error) problem(previous.error.message);
   tellNews();
   if (opened && !busy && !voice && !windowOnly.active) ui("opened");
@@ -2529,7 +2542,7 @@ function connect() {
     cancel,
     shortcuts,
     say,
-    hush: () => ui("hush"),
+    hush,
     // Only current, final local transcripts reach this hook. Consume Stop
     // before remembering a request, running a workflow or taking a picture.
     workflow: (text) => {
@@ -2704,9 +2717,46 @@ ipcMain.on("speaking", (event, on) => {
   // The limit covers a voice that never reports its end.
   speakingUntil = performance.now() + (on === true ? 20000 : 350);
 });
-function say(text) {
-  if (voice && config.speak !== false && !bar?.isDestroyed()) ui("say", text);
+let voices;
+let spoken = Promise.resolve();
+let speech = 0;
+const voiceName = () => config.voiceName || standard;
+// Sentences keep their order, even when one falls back to the system's voice.
+function speak(text, wanted = () => true) {
+  const mine = speech;
+  const audio =
+    voiceName() === "system"
+      ? undefined
+      : voices?.speak(
+          text,
+          voiceName(),
+          languageCode(config.language) === "auto" ? locale : config.language,
+        );
+  spoken = spoken.then(async () => {
+    const wav = await audio;
+    if (mine === speech && wanted() && bar && !bar.isDestroyed())
+      ui("say", { text, wav });
+  });
 }
+function say(text) {
+  if (voice && config.speak !== false) speak(text, () => voice);
+}
+function hush() {
+  speech++;
+  ui("hush");
+}
+// Fetches the voice for people who are going to hear it.
+function readyVoice() {
+  if (config.voice === false || config.speak === false) return;
+  if (provider() !== "antigravity" || voiceName() === "system") return;
+  if (voices.complete()) voices.start();
+  else voices.get()?.then(() => voices.start());
+}
+handle("tryVoice", () => {
+  hush();
+  readyVoice();
+  speak(tr("Hi! I’m Geeksky. Tell me what you need."));
+});
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
   if (!voice || performance.now() < speakingUntil) return;
@@ -3405,6 +3455,7 @@ function cleanup() {
   auth = null;
   whisper?.close();
   onDevice?.close();
+  voices?.close();
   setup?.close();
 }
 if (relaunch) {
@@ -3481,6 +3532,21 @@ else
         if (!setup?.coach?.isFocused()) previous = driver.active();
       });
     if (!waylandOnly) {
+      voices = new Voices({
+        folder: path.join(app.getPath("userData"), "voice"),
+        fork: (folder) =>
+          utilityProcess.fork(
+            path.join(__dirname, "voice-worker.js"),
+            [folder],
+            {
+              serviceName: "Geeksky Voice",
+            },
+          ),
+        changed: (state) => {
+          ui("voiceState", state);
+          setup?.send("voiceState", state);
+        },
+      });
       onDevice = new OnDevice({
         programs: packagedPrograms("llama"),
         folder: path.join(app.getPath("userData"), "models"),

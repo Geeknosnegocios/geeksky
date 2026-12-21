@@ -13,14 +13,14 @@ Controle o Windows por voz ou texto com o **Gemini da sua conta Google**. Você 
 1. Baixe o `Geeksky-…-win-x64-Setup.exe` em [Releases](https://github.com/Geeknosnegocios/geeksky/releases/latest) e abra. O instalador ainda não é assinado, então o Windows pode mostrar um aviso.
 2. Na configuração, escolha **Usar sua conta Google** e entre pelo navegador.
 
-O reconhecimento de voz já vem dentro. O **Antigravity CLI**, programa oficial do Google que guarda o seu login, é instalado sozinho nessa etapa se faltar, sob os termos do Google.
+O reconhecimento de voz já vem dentro. A voz do Geeksky (400 MB) baixa sozinha em segundo plano; até lá, fala a voz do Windows. O **Antigravity CLI**, programa oficial do Google que guarda o seu login, é instalado sozinho nessa etapa se faltar, sob os termos do Google.
 
 Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravity. Dá para usar também ChatGPT, chave de API ou servidor próprio.
 
 ## Usar
 
 - **Ctrl + Espaço** abre a barra. Digite o pedido ou clique no microfone e fale.
-- **Converse enquanto ele trabalha.** O que você disser no meio da tarefa entra no próximo passo, e ele responde falando. Dá para desligar em **Configurações → Voz**.
+- **Converse enquanto ele trabalha.** O que você disser no meio da tarefa entra no próximo passo, e ele responde falando. Em **Configurações → Voz** você escolhe entre 10 vozes ou desliga a fala.
 - **Esc** para tudo na hora. Dizer “pare” também funciona com o microfone ligado.
 - Mexeu no mouse, ele para e devolve o controle.
 - Antes de enviar, publicar, pagar ou apagar, ele pergunta. Em **Configurações → Perguntar antes** você pode exigir aprovação de cada clique.
@@ -33,6 +33,7 @@ Exemplos: “abre a calculadora”, “onde eu ligo as legendas?”, “preenche
 | --- | --- |
 | Sua voz | Fica no seu computador. O Whisper, incluído, transforma em texto. Se o PC já tiver placa NVIDIA, `faster-whisper` e o modelo large-v3-turbo, ele usa esses |
 | Seus pedidos e os prints da tela | Google, pelo Antigravity, enquanto ele trabalha |
+| A fala do Geeksky | É gerada no seu computador, sem internet |
 | Seu login do Google | Fica no Antigravity. O Geeksky não lê nem guarda |
 
 O print pega o **monitor inteiro**. Feche senha, conta de banco e dado de cliente antes de pedir algo. Ele pode errar, inclusive na hora de perguntar.
@@ -56,4 +57,6 @@ A ligação com o Google está em [`app/antigravity.js`](app/antigravity.js): o 
 
 O Geeksky é uma adaptação do [Opensky](https://github.com/saadkamal/opensky), de Saad Kamal e colaboradores, sob licença MIT. Interface, controle da tela e proteções vêm de lá. Feito pela Geek nos Negócios; sem vínculo com Google, OpenAI ou com o projeto Opensky.
 
-Licença [MIT](LICENSE).
+A voz é a [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), da Supertone, sob licença OpenRAIL-M. Ela é uma voz gerada por computador, e quem usa precisa respeitar as restrições da licença, como não se passar por outra pessoa nem espalhar informação falsa.
+
+Licença do código: [MIT](LICENSE).

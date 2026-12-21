@@ -661,32 +661,53 @@ function record(seconds) {
   announce(said);
   recordTimer = setInterval(tick, 500);
 }
-// Speaks with a voice installed in the system. Nothing leaves the computer.
+// Geeksky's own voice arrives as sound. Without it, a voice installed in the
+// system reads the text. Either way, nothing leaves the computer.
 const speaker = globalThis.speechSynthesis;
-function say(text) {
-  if (!speaker) return;
-  const words = new SpeechSynthesisUtterance(text);
+speaker?.getVoices();
+const saying = [];
+let sound = null;
+function say(next) {
+  saying.push(next);
+  if (!sound) sayNext();
+}
+function sayNext() {
+  const next = (sound = saying.shift() || null);
+  if (!next) return sky.send("speaking", false);
+  sky.send("speaking", true);
+  const finished = () => {
+    if (next.url) URL.revokeObjectURL(next.url);
+    if (sound === next) sayNext();
+  };
+  if (next.wav) {
+    next.url = URL.createObjectURL(new Blob([next.wav], { type: "audio/wav" }));
+    next.audio = new Audio(next.url);
+    next.audio.onended = next.audio.onerror = finished;
+    next.audio.play().catch(finished);
+    return;
+  }
   const wanted = prefs.language === "auto" ? prefs.locale : prefs.language;
   const base = (wanted || "pt").split("-")[0];
-  words.lang = base === "pt" ? "pt-BR" : wanted;
-  const voices = speaker
-    .getVoices()
-    .filter((v) => v.localService && v.lang.startsWith(base));
+  const local = (speaker?.getVoices() || []).filter(
+    (v) => v.localService && v.lang.startsWith(base),
+  );
   // Someone without a voice for their language still reads the answer.
-  if (!voices.length) return;
-  words.voice = voices.find((v) => /natural/i.test(v.name)) || voices[0];
+  if (!local.length) return finished();
+  const words = new SpeechSynthesisUtterance(next.text);
+  words.lang = base === "pt" ? "pt-BR" : wanted;
+  words.voice = local.find((v) => /natural/i.test(v.name)) || local[0];
   words.rate = 1.2;
-  words.onstart = () => sky.send("speaking", true);
-  words.onend = words.onerror = () => {
-    if (!speaker.pending) sky.send("speaking", false);
-  };
+  words.onend = words.onerror = finished;
   speaker.speak(words);
 }
-speaker?.getVoices();
 function hush() {
-  if (!speaker) return;
-  speaker.cancel();
-  sky.send("speaking", false);
+  saying.length = 0;
+  const last = sound;
+  sound = null;
+  last?.audio?.pause();
+  if (last?.url) URL.revokeObjectURL(last.url);
+  speaker?.cancel();
+  if (last) sky.send("speaking", false);
 }
 sky.on("ui", async (name, data) => {
   switch (name) {
@@ -695,6 +716,9 @@ sky.on("ui", async (name, data) => {
       break;
     case "hush":
       hush();
+      break;
+    case "voiceState":
+      voiceChanged(data);
       break;
     case "prefs":
       applyPrefs(data);

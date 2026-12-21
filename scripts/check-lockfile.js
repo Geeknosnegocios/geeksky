@@ -41,7 +41,12 @@ function checkLockfile(manifest, lock) {
 
     // Koffi declares a native build fallback. CI uses its prebuilt optional
     // packages and skips all install scripts, including this one.
-    if (pkg.hasInstallScript && path !== "node_modules/koffi")
+    // ONNX Runtime's hook only downloads the CUDA files, which Geeksky never
+    // uses. The Windows binaries are already in the checked tarball.
+    if (
+      pkg.hasInstallScript &&
+      !["node_modules/koffi", "node_modules/onnxruntime-node"].includes(path)
+    )
       throw Error("Review the new dependency install hook: " + path);
   }
 }

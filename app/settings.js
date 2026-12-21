@@ -144,6 +144,24 @@ const connect = async (connection, model) => {
 };
 
 // Identify the destination even when a model or permission changes the rows.
+const speakerName = (id) =>
+  id === "system" ? tr("Windows voice") : tr("Voice {name}", { name: id });
+const voiceNote = (state) =>
+  state?.getting
+    ? tr(
+        "Getting the voice: {percent}%. The Windows voice speaks until then.",
+        {
+          percent: state.percent,
+        },
+      )
+    : state?.failed
+      ? tr("The voice couldn’t be downloaded. It tries again next time.")
+      : "";
+function voiceChanged(state) {
+  prefs.voiceState = state;
+  const note = $("voiceState");
+  if (note) note.textContent = voiceNote(state);
+}
 const section = (name, title, detail, props) =>
   opens(title, detail, () => go(name), { ...props, "data-page": name });
 
@@ -425,7 +443,38 @@ const pages = {
           prefs.speak !== false,
           attempt((on) => set("speak", on)),
         ),
+      prefs.voice &&
+        prefs.provider === "antigravity" &&
+        prefs.speak !== false &&
+        section("speaker", tr("Geeksky’s voice"), speakerName(prefs.voiceName)),
       hearing(),
+    ];
+  },
+  speaker() {
+    return [
+      tip(
+        tr("Choose one to hear it. It’s made on {computer}.", {
+          computer: here(),
+        }),
+      ),
+      choices(
+        tr("Geeksky’s voice"),
+        [...prefs.voiceNames, "system"].map((value) => ({
+          value,
+          title: speakerName(value),
+          detail:
+            value === "system"
+              ? tr("Already installed")
+              : tr(value[0] === "M" ? "Deeper" : "Higher"),
+          badge: value === "M3" && tr("Suggested"),
+        })),
+        prefs.voiceName,
+        attempt(async (id) => {
+          await set("voiceName", id);
+          await sky.invoke("tryVoice");
+        }),
+      ),
+      h("p.tip", { id: "voiceState" }, voiceNote(prefs.voiceState)),
     ];
   },
   language() {
@@ -710,6 +759,7 @@ const titles = {
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],
+  speaker: ["Geeksky’s voice", "voice"],
   ask: ["Ask before", "main"],
   access: ["Access", "main"],
   checks: ["Computer check", "access"],

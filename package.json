@@ -112,7 +112,9 @@
         "assets/**",
         "!node_modules/@tesseract.js-data/eng/4.0.0/**",
         "!node_modules/@koromix/koffi-darwin-*/**",
-        "!node_modules/@koromix/koffi-linux-*/**"
+        "!node_modules/@koromix/koffi-linux-*/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
       ]
     },
     "icon": "assets/icon.png",
@@ -163,6 +165,7 @@
     "@tesseract.js-data/eng": "1.0.0",
     "electron-updater": "6.8.11",
     "koffi": "^3.5.0",
+    "onnxruntime-node": "1.31.1",
     "tesseract-wasm": "0.11.0",
     "ws": "^8.23.2"
   },

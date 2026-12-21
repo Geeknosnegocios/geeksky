@@ -1,4 +1,5 @@
 const { languageCode } = require("./languages");
+const { names } = require("./voices");
 const { pointerMode } = require("./input-guard");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
@@ -8,6 +9,7 @@ const options = {
   voice: flag,
   autoListen: flag,
   speak: flag,
+  voiceName: (value) => value === "system" || names.includes(value),
   localVoice: flag,
   slow: flag,
   shareControls: flag,

@@ -1,5 +1,22 @@
 // Brazilian Portuguese. Missing entries fall back to English.
 const portuguese = {
+  "Hi! I’m Geeksky. Tell me what you need.":
+    "Oi! Eu sou o Geeksky. Me fala o que você precisa.",
+  "Geeksky’s voice": "Voz do Geeksky",
+  "Choose one to hear it. It’s made on {computer}.":
+    "Escolha uma para ouvir. Ela é gerada {computer}.",
+  "Already installed": "Já instalada",
+  Deeper: "Mais grave",
+  Higher: "Mais aguda",
+  "Windows voice": "Voz do Windows",
+  "Voice {name}": "Voz {name}",
+  "Getting the voice: {percent}%. The Windows voice speaks until then.":
+    "Baixando a voz: {percent}%. Até lá, fala a voz do Windows.",
+  "The voice couldn’t be downloaded. It tries again next time.":
+    "Não foi possível baixar a voz. Tento de novo na próxima vez.",
+  "Get Geeksky’s voice": "Baixar a voz do Geeksky",
+  "400 MB, in the background. You don’t have to wait.":
+    "400 MB, em segundo plano. Não precisa esperar.",
   "Talk back while it works": "Responder falando enquanto trabalha",
   "You can keep talking. Say “stop” to end the task.":
     "Pode continuar conversando. Diga “pare” para encerrar a tarefa.",

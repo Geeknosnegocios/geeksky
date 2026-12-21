@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld("sky", {
         "startAtLogin",
         "checkUpdates",
         "openLink",
+        "tryVoice",
         "openSetup",
       ].includes(name)
     )
