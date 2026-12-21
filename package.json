@@ -1,0 +1,190 @@
+{
+  "name": "geeksky",
+  "productName": "Geeksky",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Controle seu computador por voz ou texto com o Gemini da sua conta Google",
+  "author": "Geek nos Negócios",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "node scripts/start.js",
+    "cli": "node bin/opensky-cli.js",
+    "test": "node --test",
+    "pack": "npm run servers && electron-builder --dir --config.appId=app.opensky.desktop.dev --config.mac.extendInfo.CFBundleDisplayName=\"Opensky Dev\"",
+    "dist": "npm run servers && electron-builder",
+    "servers": "node scripts/whisper.js && node scripts/llama.js",
+    "whisper": "node scripts/whisper.js",
+    "test:whisper": "node scripts/check-whisper.js",
+    "test:llama": "node scripts/check-llama.js",
+    "bench:desktop": "node scripts/desktop-bench.js",
+    "bench:desktop:window": "node scripts/run-window.js desktop-bench-window",
+    "smoke:browser": "node scripts/run-window.js browser-smoke",
+    "smoke": "node scripts/start.js scripts/smoke.js",
+    "check": "prettier --check app scripts test design/*.html design/*.json package.json && node --test",
+    "design": "node scripts/design.js",
+    "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures",
+    "test:chatgpt": "node scripts/start.js scripts/check-chatgpt.js",
+    "test:gnome": "node scripts/start.js scripts/check-gnome.js",
+    "test:gemini": "node scripts/check-gemini.js",
+    "test:local": "node scripts/start.js scripts/check-local.js",
+    "test:scroll": "node scripts/start.js scripts/check-scroll.js",
+    "installer": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.geeknosnegocios.geeksky",
+    "files": [
+      "app/**",
+      "assets/**",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+    ],
+    "npmRebuild": false,
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/Geeknosnegocios/geeksky/releases/latest/download/"
+    },
+    "mac": {
+      "extraResources": [
+        {
+          "from": "vendor/whisper/mac-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/llama/mac-${arch}",
+          "to": "llama",
+          "filter": [
+            "llama-server",
+            "LICENSE"
+          ]
+        }
+      ],
+      "target": [
+        "zip",
+        "dmg"
+      ],
+      "hardenedRuntime": true,
+      "entitlements": "packaging/entitlements.mac.plist",
+      "entitlementsInherit": "packaging/entitlements.mac.plist",
+      "signIgnore": [
+        "\\.(pak|bin|dat|car|asar|icns)$"
+      ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Geeksky listens while voice control is active."
+      },
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-win32-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ]
+    },
+    "win": {
+      "extraResources": [
+        {
+          "from": "vendor/whisper/win-${arch}",
+          "to": "whisper",
+          "filter": [
+            "whisper-server.exe",
+            "whisper-server-compat.exe",
+            "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        }
+      ],
+      "signExts": [
+        ".node",
+        "dxcompiler.dll",
+        "ffmpeg.dll",
+        "_wer.dll",
+        "vk_swiftshader.dll",
+        "vulkan-1.dll"
+      ],
+      "target": [
+        "nsis"
+      ],
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-darwin-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ]
+    },
+    "icon": "assets/icon.png",
+    "afterPack": "./scripts/verify-package.js",
+    "linux": {
+      "asarUnpack": [
+        "app/gnome-portal.py"
+      ],
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Utility",
+      "executableName": "opensky",
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/koffi/**",
+        "!node_modules/@koromix/**"
+      ],
+      "extraResources": [
+        "packaging/omarchy/opensky.lua",
+        "assets/icon.png"
+      ]
+    },
+    "artifactName": "Geeksky-${version}-${os}-${arch}.${ext}",
+    "extraResources": [
+      "LICENSE"
+    ],
+    "compression": "normal",
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "packElevateHelper": false,
+      "artifactName": "Geeksky-${version}-win-${arch}-Setup.exe"
+    }
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@resvg/resvg-js": "^2.6.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "marked": "18.4.1",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "electron-updater": "6.8.11",
+    "koffi": "^3.5.0",
+    "tesseract-wasm": "0.11.0",
+    "ws": "^8.23.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Geeknosnegocios/geeksky.git"
+  },
+  "homepage": "https://github.com/Geeknosnegocios/geeksky",
+  "bugs": {
+    "url": "https://github.com/Geeknosnegocios/geeksky/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "@electron/asar": "$@electron/asar",
+    "tar": "8.1.8",
+    "minimatch@>=7": "11.0.13",
+    "semver@7": "7.8.6"
+  },
+  "contributors": [
+    "Saad Kamal and Opensky contributors (https://github.com/saadkamal/opensky)"
+  ]
+}
