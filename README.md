@@ -6,6 +6,8 @@ Controle o Windows por voz ou texto com o **Gemini da sua conta Google**. Você 
 
 > **Versão de teste (0.1).** Feito e testado só no Windows 11 de 64 bits. Comece com tarefas simples e fique de olho no que ele faz.
 
+<p align="center"><img src="docs/1-inicio.png" width="420" alt="Tela inicial do Geeksky"> <img src="docs/2-ia.png" width="420" alt="Escolha da IA"></p>
+
 ## Instalar
 
 1. Instale o **Antigravity CLI**, o programa oficial do Google que guarda o seu login. No PowerShell:

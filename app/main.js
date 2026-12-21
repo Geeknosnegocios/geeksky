@@ -1282,6 +1282,8 @@ async function show({ listen = true } = {}) {
   bar.focus();
   guard.access.warm?.();
   ui("focus");
+  // Signing in to the connection takes seconds. Start before they ask.
+  if (provider() === "antigravity") warm();
   if (waylandOnly && previous?.error) problem(previous.error.message);
   tellNews();
   if (opened && !busy && !voice && !windowOnly.active) ui("opened");
@@ -2780,7 +2782,7 @@ async function startListening(requested, automatic) {
   return { capture: !compositor, rate: client.rate || 24000 };
 }
 // Prepare the local CLI during typing. No microphone, frames or prompt are sent.
-ipcMain.on("warm", () => {
+function warm() {
   if (
     lesson ||
     waylandOnly ||
@@ -2800,16 +2802,20 @@ ipcMain.on("warm", () => {
         live = null;
       }
     };
-    idleTimer = setTimeout(() => {
-      if (live === candidate) {
-        candidate.close();
-        live = null;
-      }
-    }, 90000);
+    idleTimer = setTimeout(
+      () => {
+        if (live === candidate) {
+          candidate.close();
+          live = null;
+        }
+      },
+      provider() === "antigravity" ? 600000 : 90000,
+    );
   } catch {
     // Reported when they send the request.
   }
-});
+}
+ipcMain.on("warm", warm);
 function runWorkflow(input, voice, failed) {
   shortcuts.reset();
   numbers.clear();
