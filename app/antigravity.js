@@ -6,7 +6,7 @@ const { createInterface } = require("node:readline");
 const fs = require("node:fs");
 const { tmpdir } = require("node:os");
 const { join, delimiter } = require("node:path");
-const { Conversation, quickRules, talkRules } = require("./talk");
+const { Conversation, namedTool, quickRules, talkRules } = require("./talk");
 const { ToolAgent, content, plain } = require("./tool-agent");
 const { desktopTool } = require("./zoom");
 const { instructions } = require("./realtime");
@@ -72,31 +72,35 @@ function install(launch = spawn) {
 
 // Speaks ACP to the CLI, and to Subscription in the messages it already knows.
 class Antigravity extends ToolAgent {
-  constructor(launch = spawn) {
+  // Other agents that speak the same protocol change only these.
+  name = "Antigravity";
+  signIn = signIn;
+  folder = "geeksky-agent";
+  program = command;
+  // Leave out the person's own plugins, rules and servers.
+  args = ["acp", "--include-default-customizations=false"];
+  constructor(launch = spawn, setup = {}) {
     super();
+    Object.assign(this, setup);
     const env = { ...process.env };
     takeProviderEnvironment(env);
-    this.cwd = join(tmpdir(), "geeksky-agent");
+    this.cwd = join(tmpdir(), this.folder);
     fs.mkdirSync(this.cwd, { recursive: true });
-    this.child = launch(
-      command(),
-      // Leave out the person's own plugins, rules and servers.
-      ["acp", "--include-default-customizations=false"],
-      {
-        env,
-        cwd: this.cwd,
-        windowsHide: true,
-        stdio: ["pipe", "pipe", "ignore"],
-      },
-    );
+    this.prepare?.();
+    this.child = launch(this.program(), this.args, {
+      env,
+      cwd: this.cwd,
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "ignore"],
+    });
     this.pending = new Map();
     this.seq = 0;
-    this.child.once("error", () => this.close("Could not start Antigravity."));
+    this.child.once("error", () => this.close(`Could not start ${this.name}.`));
     this.child.once("exit", () =>
-      this.close("Antigravity stopped. Update it and try again."),
+      this.close(`${this.name} stopped. Update it and try again.`),
     );
     this.child.stdin.on("error", () =>
-      this.close("Lost the connection to Antigravity."),
+      this.close(`Lost the connection to ${this.name}.`),
     );
     createInterface({ input: this.child.stdout }).on("line", (line) => {
       if (this.closed) return;
@@ -115,7 +119,7 @@ class Antigravity extends ToolAgent {
       this.child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...msg }) + "\n");
   }
   rpc(method, params, ms = 45000) {
-    if (this.closed) return Promise.reject(Error("Antigravity disconnected."));
+    if (this.closed) return Promise.reject(Error(`${this.name} disconnected.`));
     return new Promise((resolve, reject) => {
       const id = ++this.seq;
       const timer =
@@ -123,7 +127,7 @@ class Antigravity extends ToolAgent {
         setTimeout(
           () =>
             this.pending.get(id)?.({
-              error: { message: "Antigravity timed out. Try again." },
+              error: { message: `${this.name} timed out. Try again.` },
             }),
           ms,
         );
@@ -132,11 +136,11 @@ class Antigravity extends ToolAgent {
         this.pending.delete(id);
         if (!msg.error) return resolve(msg.result);
         const { code, message } = msg.error;
-        const text = message || "Antigravity request failed.";
+        const text = message || `${this.name} request failed.`;
         reject(
           Error(
             code === -32000 || /auth|sign.?in|log.?in/i.test(text)
-              ? signIn
+              ? this.signIn
               : text,
           ),
         );
@@ -301,7 +305,7 @@ class GeminiAccount extends Conversation {
   }
   async start() {
     // Centers from the list work in one call with typing. A ref would not.
-    const tool = desktopTool({ zoom: this.zoom });
+    const tool = namedTool(desktopTool({ zoom: this.zoom }));
     this.selected?.(
       await this.server.open(
         tool,

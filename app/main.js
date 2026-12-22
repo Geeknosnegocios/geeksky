@@ -55,6 +55,7 @@ const MiniCPM = require("./minicpm");
 const { Vercel, CustomGateway, gatewayModels } = require("./vercel");
 const { DeepSeek, deepseekModels } = require("./deepseek");
 const {
+  verifyOllama,
   ready,
   discover,
   transcribe,
@@ -71,6 +72,7 @@ const {
 const { Server } = require("./codex");
 const antigravity = require("./antigravity");
 const claude = require("./claude");
+const opencode = require("./opencode");
 const { ChatGptAccount } = require("./talk");
 const { keepDiary, note } = require("./diary");
 const { Voices, names: voiceNames, standard } = require("./voices");
@@ -846,6 +848,22 @@ setupHandler("set", (event, name, value) => {
 });
 handle("account", (login) => account(login === true));
 handle("claude", () => claude.claudeAccount());
+handle("opencode", () => opencode.openCodeModels());
+// The Ollama models on this computer that can see. The rest can't help here.
+handle("ollama", async (action) => {
+  if (action === "get")
+    return shell.openExternal("https://ollama.com/download");
+  const { models } = await discover("ollama", fetch, false);
+  const seen = await Promise.all(
+    models.slice(0, 40).map((id) =>
+      verifyOllama(id).then(
+        () => id,
+        () => null,
+      ),
+    ),
+  );
+  return seen.filter(Boolean).map((id) => ({ id }));
+});
 handle("google", (action) => {
   if (action === "voice") {
     readyVoice();
@@ -1009,6 +1027,7 @@ handle("connect", async (choice) => {
         const accounts = {
           antigravity: () => antigravity.geminiAccount(false),
           claude: () => claude.claudeAccount(),
+          opencode: () => opencode.openCodeModels(),
           chatgpt: () => account(false),
         };
         const available = await accounts[connection]();
@@ -1104,6 +1123,7 @@ handle("models", async () => {
     chatgpt: () => account(false),
     antigravity: () => antigravity.geminiAccount(false),
     claude: () => claude.claudeAccount(),
+    opencode: () => opencode.openCodeModels(),
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
     custom: async () =>
@@ -1621,9 +1641,14 @@ const typedDuringVoice = () =>
   voiceStrokes != null && driver.strokes() !== voiceStrokes;
 // With their own account, people keep using the computer while it works.
 const sharesDesk = () => talks(provider()) && !lesson;
+// Checks everything as often as before, with shorter waits in between.
+const hurries = () => sharesDesk() && !config.slow;
+let lastTyped = -Infinity;
 // Wait for a pause in their typing, then act on whatever is in front.
 async function theirTurn(token) {
   if (!driver.strokes) return;
+  // Most of the time nobody is typing, and there is nothing to wait for.
+  if (!driver.typing() && performance.now() - lastTyped > 600) return;
   let count = driver.strokes();
   let quiet = performance.now();
   const limit = quiet + 12000;
@@ -1703,6 +1728,7 @@ function arm() {
       ) {
         // Nothing is being sent now. Each step waits for its turn and checks
         // the window by itself.
+        if (typing) lastTyped = performance.now();
         voiceStrokes &&= driver.strokes?.();
         return;
       }
@@ -1832,7 +1858,7 @@ async function showPointer({ x, y }, point, bounds) {
   marks.show();
   const slow = !!config.slow;
   sendMark({ action: "pointer", x, y, slow }, windows && point, bounds);
-  await delay(slow ? 720 : 220);
+  await delay(slow ? 720 : hurries() ? 60 : 220);
 }
 function tapPointer() {
   if (pointing) overlay.webContents.send("mark", { action: "tap" });
@@ -1893,6 +1919,8 @@ function programInFront(expected) {
 async function openLocal(name, signal) {
   const expected = await openProgram(name);
   signal.throwIfAborted();
+  // The browser took it. There is no single program to look for.
+  if (name.startsWith("https://")) return;
   // Give a cold start a moment. Only re-read the app in front, never launch
   // again or send input to find out whether the handoff worked.
   for (let i = 0; expected && i < 6; i++) {
@@ -1946,6 +1974,7 @@ const steps = {
   "Connecting to ChatGPT…": "Connecting to ChatGPT",
   "Connecting to Google…": "Connecting to Google",
   "Connecting to Claude…": "Connecting to Claude",
+  "Connecting to OpenCode…": "Connecting to OpenCode",
 };
 function progress(text) {
   if (text === "Listening…") return ui("listening");
@@ -2109,6 +2138,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
   if (windowOnly.active) scopedBatch(steps);
   if (typedDuringVoice()) guard.concurrent = true;
   disarm();
+  guard.quick = hurries();
   if (!localOnly) shortcuts.reset();
   const token = epoch;
   const { signal } = guard;
@@ -2575,7 +2605,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
     // authorize a different window to receive the next step.
     if (a.includes("click") || a === "press") returned = null;
     if (a === "type") guard.wrote(s.text);
-    if (!localOnly) await delay(config.slow ? 250 : 55);
+    if (!localOnly) await delay(config.slow ? 250 : hurries() ? 15 : 55);
     await verify();
     if (guard.unverified) break;
   }
@@ -2603,6 +2633,7 @@ function connect() {
   const Client = {
     chatgpt: ChatGptAccount,
     claude: claude.ClaudeAccount,
+    opencode: opencode.OpenCodeAccount,
     antigravity: antigravity.GeminiAccount,
     openai: OpenAI,
     google: Google,
@@ -3635,7 +3666,12 @@ else
       overlay.setContentProtection(true);
       const needed = !driver.leftOut(overlay.getNativeWindowHandle());
       overlay.setContentProtection(false);
-      unseen = new Unseen({ win: overlay, needed, showing: () => pointing });
+      unseen = new Unseen({
+        win: overlay,
+        needed,
+        showing: () => pointing,
+        quick: hurries,
+      });
     }
     bar = windowFor("bar", compact);
     toBar = mail(bar.webContents);

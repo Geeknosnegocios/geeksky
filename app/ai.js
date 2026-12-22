@@ -167,7 +167,7 @@ const claudeModels = [
 ];
 // These use the plan someone already has, and talk while they work.
 const talks = (connection) =>
-  ["antigravity", "chatgpt", "claude"].includes(connection);
+  ["antigravity", "chatgpt", "claude", "opencode"].includes(connection);
 const chatModels = [
   {
     id: "gpt-6.1-terra",
@@ -201,6 +201,7 @@ const own = {
   chatgpt: "ChatGPT",
   antigravity: "Google",
   claude: "Claude",
+  opencode: "OpenCode",
   custom: "Your server",
   ollama: "Ollama",
   studio: "MonstarX Studio",

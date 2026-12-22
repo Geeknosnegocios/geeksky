@@ -38,6 +38,7 @@ class Speech {
     // With direct audio there are no words yet to tell if this is a whole
     // command. Only a known local shortcut can take the shorter path.
     this.pauseBlocks = thinkingBlocks;
+    this.thinking = thinkingBlocks;
     this.prepare = prepare;
     this.start = start;
     this.submit = submit;
@@ -175,7 +176,7 @@ class Speech {
       }
     } else {
       this.loud = loud ? this.loud + 1 : 0;
-      const limit = this.recognize ? thinkingBlocks : this.pauseBlocks;
+      const limit = this.recognize ? this.thinking : this.pauseBlocks;
       // Ignore brief noises in the middle of a pause. Near the end there
       // isn't time to distinguish a noise from the start of the next word,
       // so give the speaker the full pause again.

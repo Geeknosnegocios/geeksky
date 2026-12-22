@@ -34,6 +34,8 @@ const heights = {
   google: 0.24,
   chatgpt: 0.24,
   claude: 0.24,
+  opencode: 0.24,
+  ollama: 0.24,
   local: 0.24,
   key: 0.24,
   server: 0.24,
@@ -56,6 +58,8 @@ const place = {
   google: "ai",
   chatgpt: "ai",
   claude: "ai",
+  opencode: "ai",
+  ollama: "ai",
   local: "ai",
   key: "ai",
   server: "ai",
@@ -318,7 +322,7 @@ const screens = {
       ),
       h(
         ".ways.in.d2",
-        { style: `--ways:${prefs.claudeCode ? 5 : 4}` },
+        null,
         way(
           "big",
           "chat",
@@ -348,6 +352,20 @@ const screens = {
           tr("Keep it on {computer}", { computer: here() }),
           tr("Private and free. One 1.9 GB download."),
           "local",
+        ),
+        way(
+          "",
+          "here",
+          "Ollama",
+          tr("A model of yours, on this computer"),
+          "ollama",
+        ),
+        way(
+          "",
+          "chat",
+          "OpenCode",
+          tr("Uses the AI you connected to it"),
+          "opencode",
         ),
         way(
           "",
@@ -477,6 +495,85 @@ const screens = {
     } catch (error) {
       if (current()) go("google", reason(error));
     }
+  },
+  // An agent or server this person set up. Pick one of its models.
+  async borrowed({ id, title, find, detail, note, none, get }) {
+    const start = line("go", tr(find), tr(detail));
+    const next = primary(tr("Continue"), after, { disabled: true });
+    const more = h("div");
+    show(
+      copy(tr(title), tr(note), true),
+      h(".card.in.d2", null, start, more),
+      foot(
+        link(tr("Choose another way"), () => go("ai")),
+        next,
+      ),
+    );
+    const mine = token;
+    const current = () => mine === token;
+    const use = async (model, row) => {
+      try {
+        prefs = await sky.invoke("connect", { connection: id, model });
+        if (!current()) return;
+        for (const other of more.children) other.state("", "");
+        row.state("ok", tr("Selected"));
+        sky.invoke("google", "voice");
+        next.disabled = false;
+        next.focus();
+      } catch (error) {
+        if (current()) row.state("no", reason(error));
+      }
+    };
+    const failed = (text) => {
+      start.state("no");
+      start.querySelector("small").textContent = tr(text);
+      next.disabled = false;
+      next.textContent = tr("Try again");
+      next.onclick = () => go(id);
+      if (get) more.replaceChildren(link(tr(get), () => sky.invoke(id, "get")));
+    };
+    try {
+      const models = await sky.invoke(id);
+      if (!current()) return;
+      if (!models.length) return failed(none);
+      start.state("ok", tr("Found"));
+      const rows = models.slice(0, 4).map((model) => {
+        const row = line("", model.name || model.id, " ");
+        row.classList.add("pick");
+        row.tabIndex = 0;
+        row.setAttribute("role", "button");
+        row.onclick = () => use(model.id, row);
+        row.onkeydown = (event) => {
+          if (event.key === "Enter" || event.key === " ") row.onclick();
+        };
+        return row;
+      });
+      more.replaceChildren(...rows);
+      use(models[0].id, rows[0]);
+    } catch (error) {
+      if (current()) failed(reason(error));
+    }
+  },
+  opencode() {
+    return screens.borrowed({
+      id: "opencode",
+      title: "Connecting OpenCode",
+      find: "Find OpenCode",
+      detail: "Only Geeksky’s screen tool is open to it. No shell, no files.",
+      note: "Your screen pictures and requests go to the AI you connected in OpenCode. Pick one that sees images.",
+      none: "Install OpenCode and connect an AI in it, then try again.",
+    });
+  },
+  ollama() {
+    return screens.borrowed({
+      id: "ollama",
+      title: "Connecting Ollama",
+      find: "Find Ollama",
+      detail: "Only models that see images can help on screen",
+      note: "Everything stays on this computer. It needs a good graphics card to be quick.",
+      none: "Ollama has no model that sees images. In a terminal, run: ollama pull qwen3-vl:4b",
+      get: "Get Ollama",
+    });
   },
   async claude() {
     if (trouble) {

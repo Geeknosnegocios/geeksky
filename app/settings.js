@@ -289,7 +289,7 @@ const pages = {
         ),
       (chat ||
         browsable.includes(prefs.provider) ||
-        ["custom", "ollama"].includes(prefs.provider)) &&
+        ["custom", "ollama", "opencode"].includes(prefs.provider)) &&
         section("models", tr("More models"), ""),
       chat &&
         row(
@@ -396,6 +396,16 @@ const pages = {
           tr("Uses the Claude Code you’re signed in to"),
           setup("claude"),
         ),
+      opens(
+        "OpenCode",
+        tr("Uses the AI you connected to it"),
+        setup("opencode"),
+      ),
+      opens(
+        "Ollama",
+        tr("A model of yours, on this computer"),
+        setup("ollama"),
+      ),
       opens(
         tr("On {computer}", { computer: here() }),
         tr("Private and free. One 1.9 GB download."),

@@ -460,9 +460,58 @@ function openHelper(start) {
   );
 }
 
+// Starting PowerShell takes most of a second, on every look and every press.
+// Keep a few started and waiting for their one request. Each still answers
+// once and leaves, so nothing about a request changes except the wait.
+function createSpares(start, size, idle = 600_000) {
+  const spares = new Set();
+  let timer, later;
+  function drop(child) {
+    spares.delete(child);
+    if (child.exitCode === null) child.kill();
+  }
+  function fill() {
+    while (spares.size < size) {
+      let child;
+      try {
+        child = openHelper(start);
+      } catch {
+        return;
+      }
+      const gone = () => spares.delete(child);
+      child.once("error", gone).once("close", gone);
+      child.stdin.once("error", gone);
+      child.unref?.();
+      spares.add(child);
+    }
+    clearTimeout(timer);
+    timer = setTimeout(() => [...spares].forEach(drop), idle);
+    timer.unref?.();
+  }
+  return {
+    fill,
+    take() {
+      // The oldest one has had the most time to start.
+      const child = [...spares].find((c) => c.exitCode === null && c.pid);
+      if (child) spares.delete(child);
+      // Not at once: starting one competes with the request being answered.
+      clearTimeout(later);
+      later = setTimeout(fill, 250);
+      later.unref?.();
+      return child || openHelper(start);
+    },
+    // They also leave by themselves when Geeksky does and their input closes.
+    rest() {
+      clearTimeout(later);
+      clearTimeout(timer);
+      [...spares].forEach(drop);
+    },
+  };
+}
+
 function createAdapter(
   start = process.platform === "win32" && spawn,
-  { timeout = 1850, reader, names } = {},
+  { timeout = 1850, reader, names, spares } = {},
 ) {
   function run(method, options) {
     const { window, control, signal, check } = options ?? {};
@@ -535,7 +584,7 @@ function createAdapter(
       const deadline = performance.now() + timeout;
       const timer = setTimeout(late, timeout);
       try {
-        child = openHelper(start);
+        child = spares ? spares.take() : openHelper(start);
         signal?.addEventListener("abort", cancel, { once: true });
         child.once("error", late);
         child.stdin.once("error", cancel);
@@ -601,7 +650,11 @@ function createAdapter(
     });
   }
   return {
-    close: () => names?.dispose(),
+    close: ({ keepWarm } = {}) => {
+      names?.dispose();
+      if (!keepWarm) spares?.rest();
+    },
+    prepare: () => spares?.fill(),
     snapshot: (options) => run("snapshot", options),
     matches: (options) => run("matches", options),
     press: (options) => run("press", options),
@@ -768,4 +821,9 @@ function createKeys(
   };
 }
 
-module.exports = { createAdapter, createKeys, ...createAdapter() };
+module.exports = {
+  createSpares,
+  createAdapter,
+  createKeys,
+  ...createAdapter(),
+};

@@ -995,7 +995,7 @@ class Guard {
     let frame = await next();
     let same = unchanged(frame);
     if (same) {
-      await this.delay(120);
+      await this.delay(this.quick ? 50 : 120);
       frame = await next();
       same = unchanged(frame);
     }
@@ -1060,7 +1060,8 @@ class Guard {
       let quiet = 0,
         moved = looking && turned();
       for (let i = 0; i < rounds; i++) {
-        await this.delay(100);
+        // The same checks, closer together.
+        await this.delay(this.quick ? 30 : 100);
         signal.throwIfAborted();
         const last = frame,
           from = at;

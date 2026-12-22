@@ -107,6 +107,7 @@ class Access {
   // Only a cold Windows reader needs time to start. In that case, return
   // a promise so an input can wait without delaying ordinary picture reads.
   warm(signal) {
+    this.adapter?.prepare?.();
     return this.keys?.adapter.warm?.(signal);
   }
   async run(method, target = {}) {
@@ -142,12 +143,15 @@ function platformAccess(behindMarks) {
         new Access(macAdapter(), 600),
       );
     case "win32": {
-      const { createAdapter, createKeys } = require("./windows");
+      const { createAdapter, createKeys, createSpares } = require("./windows");
+      const { spawn } = require("node:child_process");
       const reader = createKeys();
       return new Access(
         createAdapter(undefined, {
           reader,
           names: createKeys(undefined, 30_000),
+          // A plan reads the buttons and presses one right after.
+          spares: createSpares(spawn, 2),
         }),
         2000,
         new Access(reader, 2000),

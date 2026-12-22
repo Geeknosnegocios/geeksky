@@ -20,7 +20,9 @@ Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravit
 - **ChatGPT**, entrando com a sua conta. Usa o seu plano.
 - **Rodar neste PC**, com um modelo de 1,9 GB. Grátis e sem mandar nada para fora, bom para perguntas e passos simples. Pede 8 GB de memória.
 - **Chave de API**: OpenAI, Google, OpenRouter e outros. Para usar o Claude, vá por aqui, com o OpenRouter.
-- **Seu próprio servidor**, como Ollama ou LM Studio.
+- **Ollama**, com um modelo seu que veja imagens, como `ollama pull qwen3-vl:4b`. Para ser rápido, pede uma boa placa de vídeo.
+- **OpenCode**, com a IA que você conectou nele. O Geeksky bloqueia o terminal, os arquivos e a web do OpenCode: ele só recebe a ferramenta de tela.
+- **Seu próprio servidor**, como LM Studio ou vLLM.
 
 ## Usar
 
@@ -30,7 +32,9 @@ Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravit
 - Pode continuar usando o PC. Se você estiver digitando, ele espera uma pausa, olha a tela de novo e continua. Clicou ou digitou bem na hora em que ele age, ele para.
 - Antes de enviar, publicar, pagar ou apagar, ele pergunta. Em **Configurações → Perguntar antes** você pode exigir aprovação de cada clique.
 
-Exemplos: “abre a calculadora”, “onde eu ligo as legendas?”, “preenche este formulário com os dados da outra janela”.
+**Na hora, sem IA:** “abre o Edge”, “abre o YouTube”, “abre o gerenciador de anúncios”, “nova aba”, “volta”, “atualiza a página”, “desce”.
+
+Para a IA: “abre a calculadora”, “onde eu ligo as legendas?”, “preenche este formulário com os dados da outra janela”.
 
 ## Para onde vão seus dados
 

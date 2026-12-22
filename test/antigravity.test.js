@@ -9,7 +9,7 @@ const {
   install,
 } = require("../app/antigravity");
 const { ToolServer } = require("../app/tool-agent");
-const { Talker, untilNextLook } = require("../app/talk");
+const { Talker, stages, moved, listed } = require("../app/talk");
 const { named } = require("../app/controls/cost");
 const { spokenStop } = require("../app/languages");
 const { spokenAnswer } = require("../app/controls/answer");
@@ -177,34 +177,55 @@ test("Portuguese buttons, answers and Stop are understood", () => {
   assert.equal(spokenAnswer("não permitir", words), null);
 });
 
-test("a click planned after typing waits for a new screen", async (t) => {
-  const click = { action: "click", x: 1, y: 1 };
-  const type = { action: "type", text: "oi" };
-  assert.deepEqual(untilNextLook([click, type, click]), [click, type]);
-  assert.deepEqual(untilNextLook([click, click]), [click]);
-  assert.deepEqual(untilNextLook([{ action: "wait" }, click, type]), [
-    { action: "wait" },
-    click,
-    type,
+test("a whole plan runs in one go, finding each next control again", async (t) => {
+  const click = (x, y) => ({ action: "click", x, y, effect: "none" });
+  const type = { action: "type", text: "oi", effect: "none" };
+  assert.deepEqual(stages([click(1, 1), type, click(2, 2), type]), [
+    [click(1, 1), type],
+    [click(2, 2), type],
   ]);
-  const { client, log } = conversation(t);
-  await client.ask("preenche");
-  const steps = [click, type, { ...click, x: 2 }].map((s) => ({
-    ...s,
-    effect: "none",
-  }));
-  await client.receive({
-    id: "c1",
-    method: "item/tool/call",
-    params: {
-      threadId: "s1",
-      turnId: client.current.id,
-      tool: "desktop",
-      arguments: { steps },
-    },
-  });
-  const [, sent] = log.find(([name]) => name === "send");
-  assert.match(sent.result.contentItems[0].text, /first 2 step/);
+  const before = [
+    ["textfield", "Nome", 100, 100, "a"],
+    ["button", "Salvar", 100, 300, "b"],
+  ];
+  // It moved down after the first step.
+  const after = [["button", "Salvar", 100, 340, "c"]];
+  assert.equal(moved(click(100, 300), before, after).y, 340);
+  assert.equal(moved(click(500, 500), before, after), null);
+  assert.equal(moved(click(100, 300), before, []), null);
+  assert.equal(moved(click(100, 300), before, [...after, ...after]), null);
+  // Without the first list, the name the AI gave is enough, if it's the only one.
+  assert.equal(moved(click(5, 5), [], after, "salvar").y, 340);
+  assert.equal(moved(click(5, 5), [], [...after, ...after], "Salvar"), null);
+  assert.equal(moved(click(5, 5), [], after, "Enviar"), null);
+  assert.deepEqual(listed("nada"), []);
+
+  const run = async (lists) => {
+    const acted = [];
+    const { client, log } = conversation(t, {
+      observe: async () =>
+        "Controls: " + JSON.stringify(lists.shift() ?? after),
+      act: async (steps) => void acted.push(steps),
+    });
+    await client.ask("preenche");
+    await client.receive({
+      id: "c1",
+      method: "item/tool/call",
+      params: {
+        threadId: "s1",
+        turnId: client.current.id,
+        tool: "desktop",
+        arguments: { steps: [click(100, 100), type, click(100, 300)] },
+      },
+    });
+    return { acted, result: log.find(([name]) => name === "send")[1].result };
+  };
+  const good = await run([before, after]);
+  assert.equal(good.acted.length, 2);
+  assert.equal(good.acted[1][0].y, 340);
+  const gone = await run([before, []]);
+  assert.equal(gone.acted.length, 1);
+  assert.match(gone.result.contentItems[0].text, /first 2 step/);
 });
 
 // Drives the account client by hand, with no program behind it.

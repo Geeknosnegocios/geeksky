@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld("sky", {
         "account",
         "google",
         "claude",
+        "opencode",
+        "ollama",
         "connector",
         "onDevice",
         "permissions",

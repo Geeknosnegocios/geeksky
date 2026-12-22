@@ -20,6 +20,8 @@ const steps = [
   "google",
   "chatgpt",
   "claude",
+  "opencode",
+  "ollama",
   "local",
   "key",
   "server",

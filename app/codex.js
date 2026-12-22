@@ -281,7 +281,7 @@ class Subscription {
     // Fast can shorten a direct clip, but still allow a pause for thought.
     if (this.tier && !this.localVoice) this.speech.pauseBlocks = 45;
     this.selected?.(model.id);
-    const tool = desktopTool(this);
+    const tool = this.tool?.() || desktopTool(this);
     const { thread } = await this.server.request("thread/start", {
       model: model.id,
       modelProvider: "openai",

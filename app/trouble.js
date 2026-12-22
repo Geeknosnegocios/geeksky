@@ -28,6 +28,10 @@ function kind(message, connection) {
     if (/usage limit|rate limit|quota|limit reached|exhausted/i.test(message))
       return "limit";
   }
+  if (connection === "opencode") {
+    if (/Install OpenCode/.test(message)) return "signedOut";
+    if (/usage limit|rate limit|quota/i.test(message)) return "limit";
+  }
   if (connection === "claude") {
     if (/Open Claude Code/.test(message)) return "signedOut";
     if (/usage limit/i.test(message)) return "limit";
@@ -118,19 +122,25 @@ function trouble(message, { connection, platform, tr, original = message }) {
         {
           antigravity: "Google needs you to sign in",
           claude: "Claude needs you to sign in",
+          opencode: "OpenCode needs an AI connected",
         }[connection] || "ChatGPT needs you to sign in",
       text: "Sign in to carry on. Your settings are still here.",
       left: dismiss("Not now"),
       right: {
         label: "Sign in",
         act:
-          { antigravity: "setup:google", claude: "setup:claude" }[connection] ||
-          "setup:chatgpt",
+          {
+            antigravity: "setup:google",
+            claude: "setup:claude",
+            opencode: "setup:opencode",
+          }[connection] || "setup:chatgpt",
       },
     },
     limit: {
       title: "You’ve reached your {service} limit",
-      text: ["chatgpt", "antigravity", "claude"].includes(connection)
+      text: ["chatgpt", "antigravity", "claude", "opencode"].includes(
+        connection,
+      )
         ? "It comes back when your plan resets. Quick commands still work."
         : "Check your credit with {service}, or try again soon. Quick commands still work.",
       left: dismiss("OK"),

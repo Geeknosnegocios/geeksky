@@ -1,5 +1,28 @@
 // Brazilian Portuguese. Missing entries fall back to English.
 const portuguese = {
+  "Uses the AI you connected to it": "Usa a IA que você conectou nele",
+  "A model of yours, on this computer": "Um modelo seu, neste PC",
+  "OpenCode needs an AI connected": "O OpenCode precisa de uma IA conectada",
+  "Connecting to OpenCode…": "Conectando ao OpenCode…",
+  "Connecting to OpenCode": "Conectando ao OpenCode",
+  "Install OpenCode and connect an AI in it, then try again.":
+    "Instale o OpenCode, conecte uma IA nele e tente de novo.",
+  "Connecting OpenCode": "Conectando o OpenCode",
+  "Find OpenCode": "Encontrar o OpenCode",
+  "Only Geeksky’s screen tool is open to it. No shell, no files.":
+    "Ele só usa a ferramenta de tela do Geeksky. Sem terminal, sem arquivos.",
+  "Your screen pictures and requests go to the AI you connected in OpenCode. Pick one that sees images.":
+    "Os prints e pedidos vão para a IA que você conectou no OpenCode. Escolha uma que veja imagens.",
+  "Connecting Ollama": "Conectando o Ollama",
+  "Find Ollama": "Encontrar o Ollama",
+  "Only models that see images can help on screen":
+    "Só modelos que veem imagens ajudam na tela",
+  "Everything stays on this computer. It needs a good graphics card to be quick.":
+    "Tudo fica neste computador. Para ser rápido, precisa de uma boa placa de vídeo.",
+  "Ollama has no model that sees images. In a terminal, run: ollama pull qwen3-vl:4b":
+    "O Ollama não tem um modelo que veja imagens. No terminal, rode: ollama pull qwen3-vl:4b",
+  "Get Ollama": "Baixar o Ollama",
+  Selected: "Escolhido",
   "Use Claude": "Usar o Claude",
   "Uses the Claude Code you’re signed in to": "Usa o Claude Code deste PC",
   "Claude isn’t connected yet": "O Claude ainda não está conectado",
@@ -700,7 +723,7 @@ const portuguese = {
   "Use an API key": "Usar uma chave de API",
   "Connect your own server": "Usar meu servidor",
   "On your network or online, if it’s OpenAI compatible.":
-    "Ollama, LM Studio e outros",
+    "LM Studio, vLLM e outros",
   "Keep {service}": "Manter {service}",
   "Decide later": "Decidir depois",
   "Only when it matters": "Só quando importa",

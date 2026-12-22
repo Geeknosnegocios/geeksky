@@ -1,6 +1,7 @@
 const { quickCommand, withoutTrailingPunctuation } = require("./languages");
 const { shortcut } = require("./shortcuts");
 const { windowsApps } = require("./windows-apps");
+const { comando } = require("./comandos");
 const folders = ["desktop", "downloads", "documents", "pictures", "videos"];
 const programs = {
   calendar: ["Calendar", "outlookcal:"],
@@ -246,7 +247,12 @@ function local(input, language, platform = process.platform) {
   if (text === "click") return { action: "click" };
   const record = /^record (\d+)(?: seconds?)?$/.exec(text);
   if (record) return { action: "record", seconds: +record[1] };
-  return quickCommand(input, language);
+  const quick = quickCommand(input, language);
+  if (quick || !["auto", "pt", "pt-BR", "pt-PT"].includes(language ?? "auto"))
+    return quick;
+  const known = comando(input);
+  // Only Windows can open every one of these.
+  return known?.action === "open" && platform !== "win32" ? undefined : known;
 }
 
 // Exact navigation commands can run locally after a short pause.
@@ -255,7 +261,7 @@ function navigation(step) {
     step?.action === "scroll" ||
     step?.action === "open" ||
     (step?.action === "press" &&
-      /^(?:primary\+[0-9tfl=-]|ctrl\+(?:shift\+)?tab|pageup|pagedown|left|right|up|down)$/.test(
+      /^(?:primary\+(?:[0-9tflrcza=-]|home|end|shift\+t)|alt\+(?:left|right)|ctrl\+(?:shift\+)?tab|pageup|pagedown|left|right|up|down)$/.test(
         step.text,
       ))
   );

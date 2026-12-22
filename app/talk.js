@@ -2,24 +2,70 @@
 // what the AI says is spoken as soon as a sentence is whole.
 const { Subscription } = require("./codex");
 const { spokenStop } = require("./languages");
+const { desktopTool } = require("./zoom");
 
 const talkRules =
-  "You and the user are talking while you work. In the same reply as each desktop call, first write one short, natural sentence about what you're doing. It is read out loud, so no markdown, lists or coordinates. If the user only wants to chat or asks something, answer in one or two sentences without using the tool. Finish with one short sentence.";
+  "You and the user are talking while you work. In the same reply as each desktop call, first write one short, natural sentence about what you're doing. It is read out loud, so no markdown, lists or coordinates. If the user only wants to chat or asks something, answer in one or two sentences without using the tool. Finish with one sentence of at most ten words.";
 const quickRules =
-  "Be quick. Put everything that fits in one call, such as a click on a field followed by typing. In one call, never put a click after another click, typing, key press, scroll or app launch: it needs a new screenshot.";
+  "Speed matters most. Send the whole task in ONE call. The first click may be anywhere you see in the picture, such as a text field. In every later click also give control, the exact text on that button, tab or link: Geeksky finds it by that name and checks the screen before clicking, so you don't need to look in between. Example for filling one field and saving: click the field, type, click Save with control \"Save\", all in the same call. Only make a second call when a later click has no text on it, or depends on something that isn't on screen yet.";
+// The screen tool, with a name for the controls that are clicked later.
+function namedTool(tool) {
+  const named = structuredClone(tool);
+  named.parameters.properties.steps.items.properties.control = {
+    type: "string",
+    description:
+      "Only for click. The exact visible text of the button, tab or link.",
+  };
+  return named;
+}
 
-// A click has to be chosen on the screen it lands on. Gemini often plans one
-// more after typing. Run what comes before it, then let it look again.
+// A click has to be chosen on the screen it lands on. Split a plan where an
+// earlier step may have changed the screen under the next click.
 const still = ["wait", "move", "label", "box", "line", "zoom"];
-function untilNextLook(steps) {
-  if (!Array.isArray(steps)) return steps;
+function stages(steps) {
+  const parts = [[]];
   let changed = false;
-  for (const [i, step] of steps.entries()) {
+  for (const step of steps) {
     const action = String(step?.action);
-    if (changed && action.includes("click")) return steps.slice(0, i);
+    if (changed && action.includes("click")) {
+      parts.push([]);
+      changed = false;
+    }
+    parts.at(-1).push(step);
     changed ||= !still.includes(action);
   }
-  return steps;
+  return parts;
+}
+// The controls Geeksky listed with a picture, as [role, label, x, y].
+function listed(hint) {
+  const start = hint?.indexOf("[[") ?? -1;
+  if (start < 0) return [];
+  try {
+    return JSON.parse(hint.slice(start));
+  } catch {
+    return [];
+  }
+}
+// Where the control the model meant is now. Only one with the same role and
+// name counts, and only if it was the only one before too.
+function moved(step, before, now, name) {
+  if (step.action !== "click") return null;
+  // The AI said which one it means. Exactly one has to have that name.
+  const wanted = name?.trim().toLowerCase();
+  if (wanted) {
+    const named = now.filter((c) => c[1].trim().toLowerCase() === wanted);
+    if (named.length === 1) return { ...step, x: named[0][2], y: named[0][3] };
+    if (named.length) return null;
+  }
+  const [role, label] =
+    before.find(
+      ([, , x, y]) => Math.abs(x - step.x) <= 2 && Math.abs(y - step.y) <= 2,
+    ) || [];
+  if (!label) return null;
+  const same = (list) => list.filter((c) => c[0] === role && c[1] === label);
+  const [match, ...others] = same(now);
+  if (!match || others.length || same(before).length !== 1) return null;
+  return { ...step, x: match[2], y: match[3] };
 }
 
 // Splits streamed text into sentences, so each is spoken as soon as it's whole.
@@ -60,6 +106,17 @@ class Conversation extends Subscription {
   constructor(key, callbacks, Transport) {
     // Sound always becomes text on this computer.
     super(key, { ...callbacks, localVoice: true }, Transport);
+    const { observe } = this;
+    if (observe)
+      this.observe = async (...args) => {
+        const hint = await observe(...args);
+        this.controls = listed(hint);
+        return hint;
+      };
+    this.controls = [];
+    // What someone adds after this pause still joins the task, so the first
+    // words don't have to wait for it.
+    this.speech.thinking = 32;
     this.notes = [];
     this.talker = new Talker(this.say);
     const send = this.server.send.bind(this.server);
@@ -81,17 +138,39 @@ class Conversation extends Subscription {
       this.ask(said).catch((e) => this.fail(e.message));
     };
   }
-  lookAgain({ view }) {
+  lookAgain(turn) {
+    const { view } = turn;
     const act = view.act.bind(view);
     let slips = 0;
+    // Runs a whole plan without going back to the AI. Before each further
+    // click, look again here and find the same control by name.
+    const run = async (steps) => {
+      const [first, ...rest] = stages(steps);
+      let before = this.controls;
+      let result = await act(first);
+      let ran = first.length;
+      const names = this.names || [];
+      for (const part of rest) {
+        const shot = await view.read(() => this.current === turn);
+        if (!shot) throw Error("Cancelled");
+        const click = moved(part[0], before, this.controls, names[ran]);
+        if (!click)
+          return `Only the first ${ran} step(s) ran, because the next control isn't in the list now. Look at the new screen, then send the remaining steps.`;
+        before = this.controls;
+        this.arm();
+        result = (await act([click, ...part.slice(1)])) || result;
+        ran += part.length;
+      }
+      return result;
+    };
     view.act = async (steps) => {
       try {
-        const result = await act(steps);
+        const result = await run(steps);
         slips = 0;
         return result;
       } catch (error) {
         if (!outdated.test(error.message) || ++slips > 3) throw error;
-        return "The screen changed before this step, so it may not have run. Nothing is wrong. Look at the new screen and continue the task from there.";
+        return "The screen changed before a step, so it and later ones may not have run. Nothing is wrong. Look at the new screen and continue the task from there.";
       }
     };
   }
@@ -104,11 +183,6 @@ class Conversation extends Subscription {
       news.push(
         `While you worked, the user said: ${JSON.stringify(said)}. Answer that in one short sentence, then continue or adapt the task.`,
       );
-    if (this.trimmed?.id === msg.id)
-      news.push(
-        `Only the first ${this.trimmed.ran} step(s) ran. The screen changed, so look at the new screenshot, then send the remaining steps with fresh positions.`,
-      );
-    this.trimmed = null;
     const contentItems = [
       ...news.map((text) => ({ type: "inputText", text })),
       ...(msg.result.contentItems || []),
@@ -147,9 +221,16 @@ class Conversation extends Subscription {
       this.talker.add(msg.params.delta);
     if (mine && msg.method === "item/tool/call") {
       const args = msg.params.arguments;
-      const steps = untilNextLook(args?.steps);
-      if (steps !== args?.steps) {
-        this.trimmed = { id: msg.id, ran: steps.length };
+      if (Array.isArray(args?.steps)) {
+        // Only for finding the control again. The desktop doesn't know it.
+        this.names = args.steps.map((s) =>
+          typeof s?.control === "string" ? s.control.slice(0, 200) : "",
+        );
+        const steps = args.steps.map((s) => {
+          if (!s || typeof s !== "object") return s;
+          const { control, ...step } = s;
+          return step;
+        });
         msg = {
           ...msg,
           params: { ...msg.params, arguments: { ...args, steps } },
@@ -178,6 +259,9 @@ class Conversation extends Subscription {
 
 // ChatGPT, through the Codex CLI. Its own start already knows the tool.
 class ChatGptAccount extends Conversation {
+  tool() {
+    return namedTool(desktopTool({ zoom: this.zoom }));
+  }
   async start() {
     this.preferences = [quickRules, talkRules, this.preferences]
       .filter(Boolean)
@@ -189,7 +273,10 @@ module.exports = {
   Conversation,
   ChatGptAccount,
   Talker,
-  untilNextLook,
+  stages,
+  moved,
+  listed,
   talkRules,
   quickRules,
+  namedTool,
 };

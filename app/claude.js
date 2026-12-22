@@ -8,7 +8,7 @@ const { createInterface } = require("node:readline");
 const fs = require("node:fs");
 const { homedir, tmpdir } = require("node:os");
 const { join, delimiter } = require("node:path");
-const { Conversation, quickRules, talkRules } = require("./talk");
+const { Conversation, namedTool, quickRules, talkRules } = require("./talk");
 const { ToolAgent, content, plain } = require("./tool-agent");
 const { desktopTool } = require("./zoom");
 const { instructions } = require("./realtime");
@@ -206,7 +206,7 @@ class ClaudeAccount extends Conversation {
     super(key, callbacks, Transport);
   }
   async start() {
-    const tool = desktopTool({ zoom: this.zoom });
+    const tool = namedTool(desktopTool({ zoom: this.zoom }));
     this.selected?.(
       await this.server.open(
         tool,
