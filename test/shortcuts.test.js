@@ -522,11 +522,11 @@ test("open accepts listed programs in any case and common aliases", () => {
   }
 });
 
-test("open still rejects web addresses and anything unlisted", () => {
+test("open still rejects unsafe web addresses and anything unlisted", () => {
   for (const text of [
     "YouTube",
     "youtube.com",
-    "https://www.youtube.com/",
+    "https://example.com/?q=1",
     "chrome.exe",
     "/tmp",
     "__proto__",

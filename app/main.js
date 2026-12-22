@@ -40,7 +40,13 @@ const {
   spokenStop,
   whisperLanguage,
 } = require("./languages");
-const { LocalCommands, folders, programs, validate } = require("./commands");
+const {
+  safeLink,
+  LocalCommands,
+  folders,
+  programs,
+  validate,
+} = require("./commands");
 const { windowsApps, openWindowsApp } = require("./windows-apps");
 const Live = require("./realtime");
 const { Gemini } = require("./gemini");
@@ -64,6 +70,7 @@ const {
 } = require("./whisper");
 const { Subscription, Server } = require("./codex");
 const antigravity = require("./antigravity");
+const { keepDiary, note } = require("./diary");
 const { Voices, names: voiceNames, standard } = require("./voices");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
@@ -1609,6 +1616,24 @@ let monitor, voiceStrokes;
 // while the model is working, never across our own keys or an approval.
 const typedDuringVoice = () =>
   voiceStrokes != null && driver.strokes() !== voiceStrokes;
+// With the Google account, people keep using the computer while it works.
+const sharesDesk = () => provider() === "antigravity" && !lesson;
+// Wait for a pause in their typing, then act on whatever is in front.
+async function theirTurn(token) {
+  if (!driver.strokes) return;
+  let count = driver.strokes();
+  let quiet = performance.now();
+  const limit = quiet + 12000;
+  while (performance.now() - quiet < 600) {
+    await delay(60);
+    if (token !== epoch) throw Error("Cancelled");
+    const now = driver.strokes();
+    if (now !== count || driver.typing()) quiet = performance.now();
+    count = now;
+    if (performance.now() > limit)
+      throw Error("Paused · Waiting for a new screen.");
+  }
+}
 function disarm() {
   clearInterval(monitor);
   monitor = null;
@@ -1643,7 +1668,7 @@ function arm() {
         }
         if (bar.isDestroyed()) return disarm();
         typing = driver.typing() || typedDuringVoice();
-        if (typing && ownPointer && !bar.isFocused()) {
+        if (typing && ownPointer && !bar.isFocused() && !sharesDesk()) {
           // Keep following the request, but reserve the keyboard for the
           // person until the turn ends, including gaps between keystrokes.
           const separate =
@@ -1665,7 +1690,29 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
+      if (
+        sharesDesk() &&
+        !failed &&
+        !movedAway &&
+        (typing || bar.isFocused())
+      ) {
+        // Nothing is being sent now. Each step waits for its turn and checks
+        // the window by itself.
+        voiceStrokes &&= driver.strokes?.();
+        return;
+      }
       if (failed || movedAway || typing || bar.isFocused()) {
+        note(
+          "pausa",
+          [
+            failed && "foco",
+            movedAway && "mouse",
+            typing && "teclado",
+            bar.isFocused() && "barra",
+          ]
+            .filter(Boolean)
+            .join("+"),
+        );
         // A local lookup can still be waiting before a client exists.
         if (live) live.interrupt();
         else cancel();
@@ -1792,6 +1839,12 @@ function restPointer() {
   pointerTimer = setTimeout(clearOverlay, 900);
 }
 async function openProgram(name) {
+  if (name.startsWith("https://")) {
+    // Checked again here, right before it leaves for the browser.
+    const link = safeLink(name);
+    if (!link) throw Error("Unsupported app");
+    return shell.openExternal(link).then(() => undefined);
+  }
   if (folders.includes(name)) {
     const error = await shell.openPath(app.getPath(name));
     if (error) throw Error("Could not open the " + name + " folder.");
@@ -1859,7 +1912,9 @@ function alreadyThere(name) {
 function doing({ action, text }) {
   if (action === "open")
     return tr("Opening {name}", {
-      name: text.replace(/^\w/, (c) => c.toUpperCase()),
+      name: text.startsWith("https://")
+        ? new URL(text).hostname.replace(/^www\./, "")
+        : text.replace(/^\w/, (c) => c.toUpperCase()),
     });
   return tr(
     {
@@ -1912,8 +1967,58 @@ async function act(steps, localOnly = false, checkCapture) {
   if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
     acted = true;
   const current = lesson;
-  if (!current || current.editor)
-    return runBatch(steps, localOnly, undefined, checkCapture);
+  if (!current || current.editor) {
+    let began = performance.now();
+    const names = steps.map((s) => s.action).join(",");
+    const took = () => Math.round(performance.now() - began) + "ms";
+    note("acao", names);
+    const token = epoch;
+    // Clicking the bar leaves the keyboard there. Give it back first.
+    const ready = async () => {
+      if (!sharesDesk() || localOnly) return;
+      if (bar.isFocused()) {
+        await release();
+        await delay(80);
+      }
+      await theirTurn(token);
+      if (voiceStrokes != null) voiceStrokes = driver.strokes?.();
+      began = performance.now();
+    };
+    let stuck;
+    const watch = () => {
+      stuck = setTimeout(() => {
+        if (token !== epoch) return;
+        // A question can stay open for as long as the person needs.
+        if (reviewing()) return watch();
+        note("travou", names);
+        stop("That step got stuck. Ask again.");
+      }, 30000);
+    };
+    if (!steps.some((s) => s.action === "record" || s.text?.length > 300))
+      watch();
+    const run = () => runBatch(steps, localOnly, undefined, checkCapture);
+    return ready()
+      .then(run)
+      .finally(() => clearTimeout(stuck))
+      .then(
+        (result) => {
+          note(
+            "fez",
+            `${names} ${took()} ${result ? "sem efeito visivel" : ""}`,
+          );
+          return result;
+        },
+        (error) => {
+          // Only Geeksky's own fixed messages, never one that may quote something.
+          const known = /^(Paused ·|Cancelled|Display changed)[^“"]*$/;
+          note(
+            "falhou",
+            `${names} ${took()} ${known.test(error.message) ? error.message : ""}`,
+          );
+          throw error;
+        },
+      );
+  }
   const token = epoch;
   try {
     const result = await runBatch(steps, localOnly, undefined, checkCapture);
@@ -2632,7 +2737,12 @@ function connect() {
         check();
       };
     },
-    error: stop,
+    error: (message) => {
+      const talking = voice;
+      stop(message);
+      if (talking && config.speak !== false)
+        speak(tr("I stopped. Click the microphone and tell me again."));
+    },
     status: (text) => {
       if (text === "Listening…") {
         // New speech interrupts the previous task before it can finish and
@@ -3470,6 +3580,7 @@ else
     startedAtLogin = login.launchedAtLogin();
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
+    keepDiary(path.join(app.getPath("userData"), "geeksky.log"));
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {

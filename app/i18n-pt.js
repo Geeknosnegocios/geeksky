@@ -1,5 +1,8 @@
 // Brazilian Portuguese. Missing entries fall back to English.
 const portuguese = {
+  "That step got stuck. Ask again.": "Esse passo travou. Peça de novo.",
+  "I stopped. Click the microphone and tell me again.":
+    "Parei. Clica no microfone e me fala de novo.",
   "Hi! I’m Geeksky. Tell me what you need.":
     "Oi! Eu sou o Geeksky. Me fala o que você precisa.",
   "Geeksky’s voice": "Voz do Geeksky",

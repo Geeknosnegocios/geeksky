@@ -483,6 +483,11 @@ class Talker {
   }
 }
 
+// The screen moved on between the picture and the step. Nothing is wrong, so
+// let it look again. The person taking over is different, and still stops it.
+const outdated =
+  /^(?:Paused · (?:Waiting for a new screen|The target changed|The pointer moved|Click the window)|Display changed)/;
+
 class GeminiAccount extends Subscription {
   connecting = "Connecting to Google…";
   constructor(key, callbacks, Transport = Antigravity) {
@@ -508,6 +513,20 @@ class GeminiAccount extends Subscription {
       this.ask(said).catch((e) => this.fail(e.message));
     };
   }
+  lookAgain({ view }) {
+    const act = view.act.bind(view);
+    let slips = 0;
+    view.act = async (steps) => {
+      try {
+        const result = await act(steps);
+        slips = 0;
+        return result;
+      } catch (error) {
+        if (!outdated.test(error.message) || ++slips > 3) throw error;
+        return "The screen changed before this step, so it may not have run. Nothing is wrong. Look at the new screen and continue the task from there.";
+      }
+    };
+  }
   takeNotes() {
     return this.notes.splice(0).join(" ");
   }
@@ -527,7 +546,8 @@ class GeminiAccount extends Subscription {
     const g = this.generation;
     this.working = true;
     try {
-      return await super.ask(text, audio, pending);
+      await super.ask(text, audio, pending);
+      if (g === this.generation && this.current) this.lookAgain(this.current);
     } finally {
       // Nothing was sent, such as after a quick command or silence.
       if (g === this.generation && !this.current) this.working = false;

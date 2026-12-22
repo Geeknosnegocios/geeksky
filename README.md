@@ -22,7 +22,7 @@ Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravit
 - **Ctrl + Espaço** abre a barra. Digite o pedido ou clique no microfone e fale.
 - **Converse enquanto ele trabalha.** O que você disser no meio da tarefa entra no próximo passo, e ele responde falando. Em **Configurações → Voz** você escolhe entre 10 vozes ou desliga a fala.
 - **Esc** para tudo na hora. Dizer “pare” também funciona com o microfone ligado.
-- Mexeu no mouse, ele para e devolve o controle.
+- Pode continuar usando o PC. Se você estiver digitando, ele espera uma pausa, olha a tela de novo e continua. Clicou ou digitou bem na hora em que ele age, ele para.
 - Antes de enviar, publicar, pagar ou apagar, ele pergunta. Em **Configurações → Perguntar antes** você pode exigir aprovação de cada clique.
 
 Exemplos: “abre a calculadora”, “onde eu ligo as legendas?”, “preenche este formulário com os dados da outra janela”.
@@ -39,6 +39,10 @@ Exemplos: “abre a calculadora”, “onde eu ligo as legendas?”, “preenche
 O print pega o **monitor inteiro**. Feche senha, conta de banco e dado de cliente antes de pedir algo. Ele pode errar, inclusive na hora de perguntar.
 
 O Antigravity guarda conversas e prints na pasta `.gemini` do seu usuário.
+
+## Se algo der errado
+
+O arquivo `%APPDATA%\Geeksky\geeksky.log` guarda só as etapas e os tempos, sem textos, imagens ou nomes de janelas. Mande ele junto quando abrir uma [issue](https://github.com/Geeknosnegocios/geeksky/issues). O PC precisa de uns 2 GB de memória livre para a voz e o Whisper.
 
 ## Rodar pelo código
 

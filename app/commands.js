@@ -50,9 +50,30 @@ function appName(text) {
     .replace(/\.app$/, "");
   return Object.hasOwn(aliases, name) ? aliases[name] : name;
 }
+// A web address the model may open in the browser. A query could carry what's on
+// the screen to someone else, so only well-known searches can have one, and
+// other addresses stay short.
+const searches =
+  /^(?:www\.)?(?:youtube\.com|google\.com(?:\.br)?|bing\.com|duckduckgo\.com|maps\.google\.com)$/;
+function safeLink(text) {
+  const url = URL.parse(String(text).trim());
+  if (
+    url?.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port ||
+    url.href.length > 300 ||
+    !url.hostname.includes(".") ||
+    /^[\d.]+$|\.(?:local|localhost|internal)$/.test(url.hostname) ||
+    (!searches.test(url.hostname) &&
+      (url.search || url.hash || url.pathname.length > 60))
+  )
+    return null;
+  return url.href;
+}
 // Keep the initial instructions and first-call correction in sync.
 const openHint =
-  "Use open only for listed app and folder names. It cannot search. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
+  "Use open for listed app and folder names, or with a full https address to go straight to a page in the browser. Prefer an address over clicking through a browser. Only YouTube, Google, Bing and DuckDuckGo addresses can have a query. For an unlisted app, use a clearly identified icon on the current screen or explain the limitation. Never substitute a different app.";
 const shortcutHint =
   "Use press for one key or chord such as down, enter, primary+l or primary+c. Modifiers (primary for Cmd or Ctrl, ctrl, alt, shift, meta) cannot be pressed alone.";
 
@@ -429,6 +450,11 @@ function validate(steps) {
     )
       throw Error("Invalid text");
     if (a === "open") {
+      const link = safeLink(s.text);
+      if (link) {
+        s.text = link;
+        continue;
+      }
       const name = appName(s.text);
       if (!appNames.includes(name))
         throw new UnsupportedCommand("Unsupported app", openHint);
@@ -476,6 +502,7 @@ function validateModel(steps) {
   return steps;
 }
 module.exports = {
+  safeLink,
   chineseCommands,
   cleanTranscript,
   spoken,
