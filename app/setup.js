@@ -2,7 +2,7 @@
 // Every “no” and every failure has a way back.
 const $ = (id) => document.getElementById(id);
 const view = $("view");
-const scene = new Sky($("sky"));
+const face = new Face($("face"));
 $("close").append(draw("close"));
 
 let prefs,
@@ -15,8 +15,7 @@ let prefs,
   token = 0,
   task = 0,
   taskDone = false,
-  download,
-  wave;
+  download;
 const mac = () => prefs.platform === "darwin";
 const here = () =>
   tr(
@@ -26,34 +25,26 @@ const here = () =>
         ? "this PC"
         : "this computer",
   );
-const heights = {
-  welcome: 0,
-  mic: 0.12,
-  voice: 0.12,
-  ai: 0.24,
-  google: 0.24,
-  chatgpt: 0.24,
-  claude: 0.24,
-  opencode: 0.24,
-  ollama: 0.24,
-  local: 0.24,
-  key: 0.24,
-  server: 0.24,
-  access: 0.36,
-  shortcut: 0.47,
-  practice: 0.56,
-  ready: 1,
+// How the glasses look on each screen. The rest just look around.
+const moods = {
+  voice: "listening",
+  google: "thinking",
+  chatgpt: "thinking",
+  claude: "thinking",
+  opencode: "thinking",
+  ollama: "thinking",
+  ready: "done",
 };
 const path = () => [
   "welcome",
   "mic",
   "ai",
   ...(prefs.platform === "win32" ? [] : ["access"]),
-  "shortcut",
   "practice",
   "ready",
 ];
 const place = {
+  shortcut: "practice",
   voice: "mic",
   google: "ai",
   chatgpt: "ai",
@@ -66,37 +57,28 @@ const place = {
 };
 const at = (name) => path().indexOf(place[name] || name);
 
-function rail() {
-  const last = path().length - 1;
-  const now = at(step) / last;
-  const ticks = [];
-  for (let i = 0; i <= last * 4; i++) {
-    const part = i / (last * 4);
-    const classes = [i % 4 ? "" : "tall", part <= now ? "done" : ""];
-    ticks.push(
-      h("i", {
-        class: classes.join(" ").trim() || null,
-        style: `top:${(1 - part) * 368}px`,
-      }),
-    );
-  }
-  const before = $("needle")?.style.top || "368px";
-  const needle = h("i", { id: "needle", style: "top:" + before });
-  $("rail").replaceChildren(...ticks, needle);
-  needle.getBoundingClientRect();
-  needle.style.top = (1 - now) * 368 - 0.7 + "px";
-}
+// The welcome and the end aren't steps.
+const total = () => path().length - 2;
+const order = () =>
+  step === "welcome"
+    ? tr("{count} steps", { count: total() })
+    : single || step === "ready"
+      ? ""
+      : tr("Step {now} of {total}", { now: at(step), total: total() });
 const announce = (text) => ($("live").textContent = text);
-function copy(title, text, top) {
-  const order = tr("Step {now} of {total}", {
-    now: at(step) + 1,
-    total: path().length,
-  });
-  announce(title + ". " + text + (single ? "" : " " + order));
+function copy(title, text) {
+  announce([title + ".", text, order()].join(" ").trim());
   return h(
-    ".copy" + (top ? ".top" : ""),
+    ".copy",
     null,
-    h("h1.in.d1", { tabindex: "-1" }, title),
+    h(
+      "h1.in.d1",
+      { tabindex: "-1" },
+      // Each sentence starts on its own line.
+      ...title
+        .split(/(?<=[.。]) */)
+        .flatMap((part, i) => (i ? [h("br"), part] : [part])),
+    ),
     h("p.sub.in.d2", { id: "sub" }, text),
   );
 }
@@ -109,13 +91,11 @@ const foot = (...right) =>
     null,
     !(step === "welcome" || (single && step === start)) &&
       round("back", tr("Back"), "back", goBack),
-    h("span.gap"),
+    h("span.step", null, order()),
     ...right,
   );
-// Nodes for one screen. A canvas left on the last one must stop drawing.
+// Nodes for one screen.
 function show(...nodes) {
-  wave?.stop();
-  wave = null;
   view.replaceChildren(...nodes.filter(Boolean));
 }
 const line = (state, title, detail, right) => {
@@ -140,9 +120,7 @@ function go(next, problem = "") {
   trouble = problem;
   step = next;
   if (next !== "access" || problem) portalChecked = false;
-  scene.climb(heights[next]);
-  $("win").classList.toggle("bright", next === "ready");
-  rail();
+  face.set((!problem && moods[next]) || "idle");
   sky.send("step", next);
   screens[next]();
   // Keyboard and screen reader start at the heading, then the main button.
@@ -164,46 +142,19 @@ const spelled = (keys) =>
     .map((key) => (signs[key] || key).replace(/^./, (c) => c.toUpperCase()))
     .join(" + ");
 const say = (text) => "“" + text + "”";
-const spokenLanguage = () => {
-  const wanted = prefs.language === "auto" ? prefs.locale : prefs.language;
-  const base = (id) => id.split("-")[0];
-  return (
-    prefs.languages.find((l) => l.id === wanted) ||
-    prefs.languages.find((l) => base(l.id) === base(wanted))
-  );
-};
-const scrollPhrase = () =>
-  spokenLanguage()?.id === "en"
-    ? "Scroll down"
-    : spokenLanguage()?.examples?.[0] || "Scroll down";
 const spoken = () => prefs.voice;
 
 const screens = {
   welcome() {
-    const text = h("span");
-    const mark = h("i.st");
-    const canvas = h("canvas");
-    const stop = h("i.rnd.stop", { "aria-hidden": "true" }, draw("stop"));
-    const bar = h(
-      ".sample.surface",
-      { "aria-hidden": "true" },
-      h("img", { src: "../assets/icon.svg", alt: "" }),
-      text,
-      canvas,
-      mark,
-      stop,
-    );
     show(
-      h(".stage.in", null, bar),
       copy(
-        tr("Your computer, by voice"),
+        tr("Ask out loud. Geeksky does it on your computer."),
         tr(
-          "Say what you want, or type it. Geeksky sees your screen and does the clicking.",
+          "It looks at the screen, clicks and types for you. Before it sends, pays or deletes anything, it asks.",
         ),
       ),
-      foot(primary(tr("Set up Geeksky"), after)),
+      foot(primary(tr("Get started"), after)),
     );
-    demo(text, canvas, mark, stop);
   },
   mic() {
     if (prefs.platform === "linux" && !prefs.packagedVoice) {
@@ -261,37 +212,9 @@ const screens = {
     if (off) watchMicrophone();
   },
   voice() {
-    const roll = h(
-      "div",
-      null,
-      ...examples.map(([title, text, picture]) => {
-        const drawing = document.createElementNS(
-          "http://www.w3.org/2000/svg",
-          "svg",
-        );
-        drawing.setAttribute("viewBox", "0 0 118 72");
-        drawing.setAttribute("aria-hidden", "true");
-        drawing.innerHTML = picture;
-        return h(
-          ".say",
-          null,
-          drawing,
-          h("div", null, h("b", null, tr(title)), h("p", null, tr(text))),
-        );
-      }),
-    );
-    roll.id = "roll";
     show(
-      h(
-        ".stage.paper.in",
-        null,
-        h("h2", null, tr("Things you can say")),
-        h(".roll", null, roll),
-      ),
-      copy(
-        tr("Say {phrase}", { phrase: say(scrollPhrase()) }),
-        tr("Go ahead. It’s listening."),
-      ),
+      h(".level.in.d2", { "aria-hidden": "true" }, h("i", { id: "level" })),
+      copy(tr("Say something"), tr("The bar moves when it hears you.")),
       foot(link(tr("Skip"), after)),
     );
     const mine = token;
@@ -304,95 +227,98 @@ const screens = {
     }, 8000);
   },
   ai() {
-    const way = (kind, icon, title, text, next, badge) =>
-      h(
-        "button.way" + (kind ? "." + kind : ""),
-        { onclick: () => go(next) },
-        badge && h("em", null, badge),
-        draw(icon),
-        h("span", null, h("strong", null, title), h("small", null, text)),
-      );
-    show(
-      copy(
-        tr("Choose your AI"),
-        tr(
-          "It reads your screen and works out the steps. You can switch any time.",
-        ),
-        true,
-      ),
-      h(
-        ".ways.in.d2",
+    const pc = prefs.platform === "win32";
+    const cloud = [
+      prefs.claudeCode && [
+        "claude",
+        "Claude",
+        tr("The Claude Code you’re signed in to"),
+        tr("Fastest"),
+      ],
+      ["google", "Google", tr("Your Google account, with Gemini"), tr("Fast")],
+      ["chatgpt", "ChatGPT", tr("Your ChatGPT account"), tr("Fast")],
+      [
+        "opencode",
+        "OpenCode",
+        tr("The AI you connected to it"),
+        tr("Depends on the AI"),
+      ],
+    ].filter(Boolean);
+    const own = [
+      [
+        "local",
+        tr("Geeksky’s own AI"),
+        tr("One 1.9 GB download"),
+        tr("Slower"),
+      ],
+      [
+        "ollama",
+        "Ollama",
+        tr("A model of yours that sees images"),
+        tr("Depends on the graphics card"),
+      ],
+    ];
+    const used = {
+      antigravity: "google",
+      here: "local",
+      claude: "claude",
+      chatgpt: "chatgpt",
+      opencode: "opencode",
+      ollama: "ollama",
+    }[prefs.connection || prefs.provider];
+    let wanted = (prefs.configured && used) || cloud[0][0];
+    const option = ([value, title, detail, speed]) => ({
+      value,
+      node: h(
+        "button.ai",
         null,
-        way(
-          "big",
-          "chat",
-          tr("Use your Google account"),
-          tr("Gemini, with the plan you already have. No API key."),
-          "google",
-          tr("Best for most people"),
-        ),
-        way(
-          "",
-          "chat",
-          tr("Use ChatGPT"),
-          tr("Uses the plan you already have"),
-          "chatgpt",
-        ),
-        prefs.claudeCode &&
-          way(
-            "",
-            "chat",
-            tr("Use Claude"),
-            tr("Uses the Claude Code you’re signed in to"),
-            "claude",
-          ),
-        way(
-          "",
-          "here",
-          tr("Keep it on {computer}", { computer: here() }),
-          tr("Private and free. One 1.9 GB download."),
-          "local",
-        ),
-        way(
-          "",
-          "here",
-          "Ollama",
-          tr("A model of yours, on this computer"),
-          "ollama",
-        ),
-        way(
-          "",
-          "chat",
-          "OpenCode",
-          tr("Uses the AI you connected to it"),
-          "opencode",
-        ),
-        way(
-          "",
-          "key",
-          tr("Use an API key"),
-          tr("OpenAI, Google, OpenRouter, Vercel and more."),
-          "key",
-        ),
-        way(
-          "",
-          "server",
-          tr("Connect your own server"),
-          tr("On your network or online, if it’s OpenAI compatible."),
-          "server",
-        ),
+        h("i"),
+        h("span", null, h("b", null, title), h("small", null, detail)),
+        h("small", null, speed),
+      ),
+    });
+    const list = choose(
+      h(".ais.in.d2", { "aria-label": tr("Choose your AI") }),
+      [...cloud, ...own].map(option),
+      wanted,
+      (value) => (wanted = value),
+    );
+    const title = (name, detail) =>
+      h("h2", { role: "presentation" }, name, " ", h("small", null, detail));
+    list.insertBefore(
+      title(
+        tr(pc ? "On your PC" : "On your computer"),
+        tr("nothing leaves it"),
+      ),
+      list.children[cloud.length],
+    );
+    list.prepend(title(tr("In the cloud"), tr("gets pictures of your screen")));
+    show(
+      h(
+        ".copy",
+        null,
+        h("h1.in.d1", { tabindex: "-1" }, tr("Who thinks for it?")),
+      ),
+      list,
+      h(
+        ".more.in.d2",
+        null,
+        link(tr("Use an API key"), () => go("key")),
+        link(tr("Connect your own server"), () => go("server")),
       ),
       foot(
         prefs.configured
-          ? primary(
+          ? link(
               tr("Keep {service}", {
                 service: tr(serviceName(prefs.provider)),
               }),
               after,
             )
           : link(tr("Decide later"), after),
+        primary(tr("Connect"), () => go(wanted)),
       ),
     );
+    announce([tr("Who thinks for it?"), order()].join(" "));
   },
   async google() {
     if (trouble) {
@@ -401,7 +327,6 @@ const screens = {
         copy(
           tr("Google isn’t connected yet"),
           tr("Nothing has changed. You can try again or choose another way."),
-          true,
         ),
         h(
           ".card.in.d2",
@@ -451,7 +376,6 @@ const screens = {
           "Your screen pictures and requests go to Google while Geeksky works. Your voice stays on {computer}.",
           { computer: here() },
         ),
-        true,
       ),
       h(".card.in.d2", null, find, sign, pick, talk),
       foot(next),
@@ -489,6 +413,7 @@ const screens = {
       if (!current()) return;
       pick.state("ok", name);
       sky.invoke("google", "voice");
+      face.set("done");
       view.querySelector("h1").textContent = tr("Google is connected");
       next.disabled = false;
       next.focus();
@@ -502,7 +427,7 @@ const screens = {
     const next = primary(tr("Continue"), after, { disabled: true });
     const more = h("div");
     show(
-      copy(tr(title), tr(note), true),
+      copy(tr(title), tr(note)),
       h(".card.in.d2", null, start, more),
       foot(
         link(tr("Choose another way"), () => go("ai")),
@@ -516,6 +441,7 @@ const screens = {
         prefs = await sky.invoke("connect", { connection: id, model });
         if (!current()) return;
         for (const other of more.children) other.state("", "");
+        face.set("done");
         row.state("ok", tr("Selected"));
         sky.invoke("google", "voice");
         next.disabled = false;
@@ -525,6 +451,7 @@ const screens = {
       }
     };
     const failed = (text) => {
+      face.set("idle");
       start.state("no");
       start.querySelector("small").textContent = tr(text);
       next.disabled = false;
@@ -581,7 +508,6 @@ const screens = {
         copy(
           tr("Claude isn’t connected yet"),
           tr("Nothing has changed. You can try again or choose another way."),
-          true,
         ),
         h(".card.in.d2", null, line("no", tr("Find Claude Code"), tr(trouble))),
         foot(
@@ -604,7 +530,6 @@ const screens = {
           "Your screen pictures and requests go to Anthropic while Geeksky works. Your voice stays on {computer}.",
           { computer: here() },
         ),
-        true,
       ),
       h(".card.in.d2", null, find),
       foot(next),
@@ -618,6 +543,7 @@ const screens = {
       if (!current()) return;
       find.state("ok", modelName(id));
       sky.invoke("google", "voice");
+      face.set("done");
       view.querySelector("h1").textContent = tr("Claude is connected");
       next.disabled = false;
       next.focus();
@@ -631,7 +557,6 @@ const screens = {
         copy(
           tr("ChatGPT isn’t connected yet"),
           tr("Nothing has changed. You can try again or choose another way."),
-          true,
         ),
         h(".card.in.d2", null, line("no", tr("Sign in"), tr(trouble))),
         foot(
@@ -659,7 +584,6 @@ const screens = {
       copy(
         tr("Connecting ChatGPT"),
         tr("Geeksky handles each of these for you."),
-        true,
       ),
       h(".card.in.d2", null, add, progress, sign, pick),
       foot(next),
@@ -697,6 +621,7 @@ const screens = {
       });
       if (!current()) return;
       pick.state("ok", modelName(best.id));
+      face.set("done");
       view.querySelector("h1").textContent = tr("ChatGPT is connected");
       $("sub").textContent = tr(
         "Geeksky picked {model}. You can change it in Settings.",
@@ -727,11 +652,7 @@ const screens = {
       "Your screen and voice stay here. Works offline once downloaded.",
     );
     show(
-      copy(
-        tr("Private on {computer}", { computer: here() }),
-        description,
-        true,
-      ),
+      copy(tr("Private on {computer}", { computer: here() }), description),
       h(".card.in.d2", null, memory, storage, model, h(".prog", null, bar)),
       foot(cancel, next),
     );
@@ -994,7 +915,6 @@ const screens = {
         tr(
           "Geeksky works out who it’s from and suggests a model. You’ll find more in Settings.",
         ),
-        true,
       ),
       h(".card.in.d2", null, h(".keyw", null, field, tag), note, below),
       foot(next),
@@ -1223,7 +1143,6 @@ const screens = {
         tr(
           "Anything that speaks the OpenAI API works, like Ollama, LM Studio or vLLM.",
         ),
-        true,
       ),
       h(
         ".card.in.d2",
@@ -1272,7 +1191,7 @@ const screens = {
               : "Your desktop asks once. Pick a screen, turn on remote interaction, then press Share.",
           ];
     show(
-      copy(tr(heading[0]), tr(heading[1]), true),
+      copy(tr(heading[0]), tr(heading[1])),
       h(
         ".card.large.in.d2",
         null,
@@ -1379,7 +1298,6 @@ const screens = {
     };
     const keys = prefs.shortcutKeys;
     show(
-      h("img.logo", { src: "../assets/icon.svg", alt: "" }),
       h(
         ".sum.in.d3",
         null,
@@ -1420,50 +1338,6 @@ const screens = {
   },
 };
 
-/* The three requests on the first screen. They stop when it is left. */
-async function demo(text, canvas, mark, stop) {
-  const mine = token;
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  wave = new Wave(canvas);
-  const ridge = wave;
-  const set = (state) => {
-    canvas.hidden = state !== "talk";
-    mark.hidden = state === "talk";
-    stop.hidden = state !== "work";
-    mark.className = "st " + (state === "done" ? "ok" : "go");
-    if (state === "talk") ridge.start();
-    else ridge.stop();
-  };
-  const list = [
-    ["Put my screenshots in a folder", "Moved 9 screenshots"],
-    ["Where did I go over budget?", "Groceries and eating out"],
-    ["Turn on dark mode", "Dark mode is on"],
-  ];
-  for (let i = 0; ; i++) {
-    const [ask, answer] = list[i % list.length].map((s) => tr(s));
-    set("talk");
-    const parts = ask.includes(" ") ? ask.split(" ") : [...ask];
-    const glue = ask.includes(" ") ? " " : "";
-    for (let n = 1; n <= parts.length; n++) {
-      if (mine !== token) return;
-      text.textContent = still ? ask : parts.slice(0, n).join(glue);
-      ridge.set(0.35 + 0.5 * Math.abs(Math.sin(n * 2.1)));
-      if (!still) await pause(glue ? 190 : 80);
-    }
-    for (const [state, words, ms] of [
-      ["talk", ask, 400],
-      ["work", ask, 1400],
-      ["done", answer, 1800],
-    ]) {
-      if (mine !== token) return;
-      ridge.set(0.1);
-      set(state);
-      text.textContent = words;
-      await pause(ms);
-    }
-  }
-}
-
 /* Voice */
 async function withoutVoice() {
   prefs = await sky.invoke("set", "voice", false);
@@ -1497,27 +1371,18 @@ function voiceTrouble(error, mine) {
     "Voice couldn’t start. You can skip this and type, then try again later.",
   );
 }
-function heard({ text, scroll, failed, reason }) {
+function heard({ text, failed, reason }) {
   if (step !== "voice") return;
   if (failed) return voiceTrouble(Error(reason || ""), token);
   if (!text) return;
-  if (!scroll) {
-    if (!$("next"))
-      $("sub").textContent = tr("Heard {words}. Now try {phrase}.", {
-        words: say(text),
-        phrase: say(scrollPhrase()),
-      });
-    return;
-  }
-  const roll = $("roll");
-  const room = roll.parentElement.clientHeight;
-  const far = Math.max(0, roll.scrollHeight - room);
-  roll.style.transform = `translateY(${-Math.min(far, 294)}px)`;
+  face.set("done");
   view.querySelector("h1").textContent = tr("It heard you");
-  $("sub").textContent = tr(
-    "That happened on {computer}. The sound was never saved or sent.",
-    { computer: here() },
-  );
+  $("sub").textContent = [
+    say(text) + ".",
+    tr("That happened on {computer}. The sound was never saved or sent.", {
+      computer: here(),
+    }),
+  ].join(" ");
   announce(tr("It heard you"));
   if (!$("next"))
     view.querySelector(".foot").lastChild.replaceWith(
@@ -1571,22 +1436,9 @@ async function pressed() {
 /* Practice */
 const tasks = [
   {
-    ask: "Turn on dark mode",
-    text: "This one happens on your real computer, and it’s easy to undo.",
-    done: ["Done", "Ask to switch it back whenever you like."],
-  },
-  {
-    ask: "How do I make text bigger?",
-    text: "Ask how, and it shows you where to click.",
-    done: ["There it is", "Click it yourself, or ask Geeksky to do it."],
-  },
-  {
-    ask: "Put my screenshots in a folder",
-    text: "Before it moves, sends or buys anything, it checks with you.",
-    done: [
-      "That’s all it takes",
-      "Geeksky always asks before a step like that.",
-    ],
+    ask: "Open the calculator",
+    text: "This one happens on your real computer.",
+    done: ["It worked", "From here on, ask for whatever you need."],
   },
 ];
 function coach(done) {
@@ -1609,7 +1461,7 @@ function coachButton(action) {
   if (step !== "practice") return;
   if (action === "back") {
     if (taskDone) return coach(false);
-    if (!task) return go("shortcut");
+    if (!task) return goBack();
     task--;
     return coach(false);
   }
@@ -1627,6 +1479,8 @@ sky.on((name, data) => {
     go(data);
   } else if (name === "heard") heard(data);
   else if (name === "pressed") pressed();
+  else if (name === "level" && $("level"))
+    $("level").style.transform = `scaleX(${Math.max(0.03, data)})`;
   else if (name === "connector") onConnector(data);
   else if (name === "voiceState") onVoice(data);
   else if (name === "onDevice" && step === "local") download?.(data);
@@ -1644,6 +1498,7 @@ sky.on((name, data) => {
     });
   }
 });
+document.onpointermove = (event) => face.look(event.clientX, event.clientY);
 $("close").onclick = () => sky.send("close");
 document.onkeydown = (event) => {
   if (event.isComposing) return;

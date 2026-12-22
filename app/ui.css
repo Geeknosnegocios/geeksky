@@ -1,8 +1,14 @@
 /* Parts shared by every Opensky window. See design/COMPONENTS.md. */
+@font-face {
+  font-display: block;
+  font-family: Inter;
+  font-weight: 100 900;
+  src: url("fonts/inter.woff2") format("woff2");
+}
 :root {
   color-scheme: dark;
   --ui:
-    -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display",
     "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Consolas, monospace;
   --surface: linear-gradient(
@@ -83,11 +89,16 @@ svg.i {
   transform: scale(0.97);
 }
 .btn.pri {
-  background: var(--color-primary);
-  color: var(--color-on-light);
+  background: var(--color-accent);
+  color: var(--color-text);
 }
 .btn.pri:hover {
-  background: var(--color-key-face);
+  background: var(--color-sky);
+}
+/* Only for an answer nothing can happen without. */
+.btn.ask {
+  background: var(--color-warn);
+  color: var(--color-on-light);
 }
 .btn.sec {
   background: var(--color-fill);
@@ -139,16 +150,109 @@ svg.i {
   width: 16px;
 }
 .rnd.mic {
-  background: linear-gradient(
-    160deg,
-    var(--color-ice),
-    var(--color-sky) 60%,
-    var(--color-indigo)
-  );
+  background: var(--color-accent);
+}
+.rnd.mic:hover {
+  background: var(--color-sky);
 }
 .rnd.stop {
   background: var(--color-primary);
   color: var(--color-on-light);
+}
+
+/* The glasses, see face.js */
+.face {
+  display: block;
+  fill: var(--color-primary);
+  overflow: visible;
+}
+.face .rim,
+.face .glad {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 13;
+}
+.face .glad {
+  stroke-linecap: round;
+}
+.face .eyes {
+  transition: transform 120ms var(--ease-out);
+}
+.face .blink {
+  animation: blink 5.2s infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes blink {
+  95%,
+  100% {
+    transform: none;
+  }
+  97.5% {
+    transform: scaleY(0.08);
+  }
+}
+.face .bars rect {
+  animation: hear 700ms ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.face .bars rect:nth-child(2) {
+  animation-delay: -500ms;
+}
+.face .bars rect:nth-child(3) {
+  animation-delay: -250ms;
+}
+@keyframes hear {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+.face:not([data-state="listening"]) .bars,
+.face:not([data-state="done"]) .glad,
+.face:is([data-state="listening"], [data-state="done"]) .eyes {
+  display: none;
+}
+.face[data-state="thinking"] .eyes {
+  animation: ponder 1.1s linear infinite;
+}
+@keyframes ponder {
+  0%,
+  100% {
+    transform: translate(17px, 0);
+  }
+  25% {
+    transform: translate(0, 17px);
+  }
+  50% {
+    transform: translate(-17px, 0);
+  }
+  75% {
+    transform: translate(0, -17px);
+  }
+}
+/* In the bar it is small, so its lines are thicker. */
+.badge {
+  background: var(--color-accent);
+  border-radius: var(--radius-sheet);
+  display: grid;
+  flex: none;
+  height: 36px;
+  place-items: center;
+  width: 60px;
+}
+.badge .face {
+  width: 44px;
+}
+.badge .rim,
+.badge .glad {
+  stroke-width: 19;
+}
+.badge:has([data-state="asking"]) {
+  background: var(--color-fill);
+}
+.badge [data-state="asking"] .rim {
+  stroke: var(--color-warn);
 }
 
 /* Status circle. The shape carries the meaning, not only the color. */
@@ -209,6 +313,13 @@ svg.i {
 .ln > div {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* Its choices go below the name when both do not fit. */
+.ln:has(.seg) {
+  flex-wrap: wrap;
+}
+.ln:has(.seg) > div {
+  overflow-wrap: normal;
 }
 .ln small {
   color: var(--color-text-2);

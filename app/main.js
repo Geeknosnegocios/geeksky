@@ -1858,6 +1858,11 @@ async function showPointer({ x, y }, point, bounds) {
   marks.show();
   const slow = !!config.slow;
   sendMark({ action: "pointer", x, y, slow }, windows && point, bounds);
+  const area = shared().bounds;
+  ui("look", {
+    x: area.x + (x * area.width) / 1000,
+    y: area.y + (y * area.height) / 1000,
+  });
   await delay(slow ? 720 : hurries() ? 60 : 220);
 }
 function tapPointer() {

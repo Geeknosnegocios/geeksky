@@ -1,5 +1,37 @@
 // Brazilian Portuguese. Missing entries fall back to English.
 const portuguese = {
+  "Say something": "Fale alguma coisa",
+  "The bar moves when it hears you.": "A barra se mexe quando ele ouve você.",
+  "Ask out loud. Geeksky does it on your computer.":
+    "Peça em voz alta. O Geeksky faz no seu PC.",
+  "It looks at the screen, clicks and types for you. Before it sends, pays or deletes anything, it asks.":
+    "Ele olha a tela, clica e digita por você. Antes de enviar, pagar ou apagar, ele pergunta.",
+  "{count} steps": "{count} passos",
+  "Get started": "Começar",
+  "The Claude Code you’re signed in to": "Sua conta do Claude Code",
+  Fastest: "Mais rápido",
+  Fast: "Rápido",
+  "Your Google account, with Gemini": "Sua conta do Google, com o Gemini",
+  "Your ChatGPT account": "Sua conta do ChatGPT",
+  "The AI you connected to it": "A IA que você já usa nele",
+  "Depends on the AI": "Depende da IA",
+  "Geeksky’s own AI": "IA do Geeksky",
+  "One 1.9 GB download": "Baixa 1,9 GB uma vez",
+  Slower: "Mais lento",
+  "A model of yours that sees images": "Um modelo seu que veja imagens",
+  "Depends on the graphics card": "Depende da placa",
+  "On your PC": "No seu PC",
+  "On your computer": "No seu computador",
+  "nothing leaves it": "nada sai daqui",
+  "In the cloud": "Na nuvem",
+  "gets pictures of your screen": "recebe imagens da sua tela",
+  "Who thinks for it?": "Quem pensa por ele?",
+  "Open the calculator": "Abre a calculadora",
+  "This one happens on your real computer.":
+    "Isso acontece de verdade no seu PC.",
+  "It worked": "Funcionou",
+  "From here on, ask for whatever you need.":
+    "Daqui para a frente, peça o que precisar.",
   "Uses the AI you connected to it": "Usa a IA que você conectou nele",
   "A model of yours, on this computer": "Um modelo seu, neste PC",
   "OpenCode needs an AI connected": "O OpenCode precisa de uma IA conectada",
@@ -160,7 +192,7 @@ const portuguese = {
   "Nothing has changed. You can try again or choose another way.":
     "Nada mudou. Tente de novo ou escolha outro caminho.",
   "Sign in": "Entrar",
-  "Choose another way": "Escolher outro caminho",
+  "Choose another way": "Outra opção",
   "Add the ChatGPT connector": "Adicionar o conector do ChatGPT",
   "A small helper from OpenAI": "Um pequeno auxiliar da OpenAI",
   "Opens in your browser": "Abre no seu navegador",

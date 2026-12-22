@@ -8,11 +8,7 @@ function guide(card) {
   $("text").textContent = card.text;
   $("row").replaceChildren(
     round("back", card.back, "back", tell("back")),
-    h(
-      "span.pips",
-      { "aria-hidden": "true" },
-      ...[0, 1, 2].map((i) => h(i === card.at ? "i.now" : "i")),
-    ),
+    h("span.pips"),
     card.done
       ? btn("pri", card.next, tell("next"))
       : h("button.link", { onclick: tell("next") }, card.skip),

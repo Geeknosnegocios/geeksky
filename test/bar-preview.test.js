@@ -26,7 +26,7 @@ function loadBar(options = {}) {
           this[name] = value;
         },
       },
-      offsetHeight: 42,
+      offsetHeight: 52,
       offsetWidth: 80,
       scrollTop: 0,
       hidden: ["sheet", "settings"].includes(id),
@@ -111,6 +111,11 @@ function loadBar(options = {}) {
         processors.push(this);
       }
     },
+    Face: class {
+      set() {}
+      look() {}
+    },
+    window: { screenX: 0, screenY: 0 },
     Wave: class {
       start() {}
       stop() {}

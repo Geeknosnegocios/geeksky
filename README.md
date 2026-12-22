@@ -4,21 +4,21 @@
 
 Controle o Windows por voz ou texto com o **Gemini da sua conta Google**. Você pede, ele olha a tela, clica, digita e confere o resultado. Grátis, em português e de código aberto.
 
-> **Versão de teste (0.1).** Feito e testado só no Windows 11 de 64 bits. Comece com tarefas simples e fique de olho no que ele faz.
+> **Versão de teste (0.4).** Feito e testado só no Windows 11 de 64 bits. Comece com tarefas simples e fique de olho no que ele faz.
 
 <p align="center"><img src="docs/1-inicio.png" width="420" alt="Tela inicial do Geeksky"> <img src="docs/2-ia.png" width="420" alt="Escolha da IA"></p>
 
 ## Instalar
 
 1. Baixe o `Geeksky-…-win-x64-Setup.exe` em [Releases](https://github.com/Geeknosnegocios/geeksky/releases/latest) e abra. O instalador ainda não é assinado, então o Windows pode mostrar um aviso.
-2. Na configuração, escolha **Usar sua conta Google** e entre pelo navegador.
+2. Na configuração, escolha **Google** e entre pelo navegador.
 
 O reconhecimento de voz já vem dentro. A voz do Geeksky (400 MB) baixa sozinha em segundo plano; até lá, fala a voz do Windows. O **Antigravity CLI**, programa oficial do Google que guarda o seu login, é instalado sozinho nessa etapa se faltar, sob os termos do Google.
 
 Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravity. Na mesma tela, ou depois em **Configurações → Sua IA**, você pode escolher:
 
 - **ChatGPT**, entrando com a sua conta. Usa o seu plano.
-- **Rodar neste PC**, com um modelo de 1,9 GB. Grátis e sem mandar nada para fora, bom para perguntas e passos simples. Pede 8 GB de memória.
+- **IA do Geeksky**, que roda no seu PC com um modelo de 1,9 GB. Grátis e sem mandar nada para fora, bom para perguntas e passos simples. Pede 8 GB de memória.
 - **Chave de API**: OpenAI, Google, OpenRouter e outros. Para usar o Claude, vá por aqui, com o OpenRouter.
 - **Ollama**, com um modelo seu que veja imagens, como `ollama pull qwen3-vl:4b`. Para ser rápido, pede uma boa placa de vídeo.
 - **OpenCode**, com a IA que você conectou nele. O Geeksky bloqueia o terminal, os arquivos e a web do OpenCode: ele só recebe a ferramenta de tela.
@@ -71,5 +71,7 @@ A ligação com o Claude Code (`app/claude.js`) vem desligada, porque a Anthropi
 O Geeksky é uma adaptação do [Opensky](https://github.com/saadkamal/opensky), de Saad Kamal e colaboradores, sob licença MIT. Interface, controle da tela e proteções vêm de lá. Feito pela Geek nos Negócios; sem vínculo com Google, OpenAI ou com o projeto Opensky.
 
 A voz é a [Supertonic 3](https://huggingface.co/Supertone/supertonic-3), da Supertone, sob licença OpenRAIL-M. Ela é uma voz gerada por computador, e quem usa precisa respeitar as restrições da licença, como não se passar por outra pessoa nem espalhar informação falsa.
+
+A fonte é a [Inter](https://github.com/rsms/inter), sob licença SIL OFL 1.1.
 
 Licença do código: [MIT](LICENSE).

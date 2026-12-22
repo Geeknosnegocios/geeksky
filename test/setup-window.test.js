@@ -25,8 +25,9 @@ function renderSetup(prefs, invoke) {
     sent: [],
     document: { getElementById: () => page },
     window: { addEventListener() {} },
-    Sky: class {
-      climb() {}
+    Face: class {
+      set() {}
+      look() {}
     },
     draw() {},
     tr: (s) => s,

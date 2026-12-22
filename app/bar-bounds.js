@@ -1,5 +1,5 @@
 // The bar at rest. It only grows when there is something to show.
-const compact = { width: 240, height: 42 };
+const compact = { width: 272, height: 52 };
 
 // Keep the bar's top center as its anchor. A panel that grows near a
 // display edge may have to shift, but closing it should undo that shift.

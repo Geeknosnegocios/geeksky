@@ -6,14 +6,13 @@ main {
 header {
   align-items: center;
   display: flex;
-  gap: 9px;
-  height: 42px;
-  padding: 0 6px 0 7px;
+  gap: 10px;
+  height: 52px;
+  padding: 0 8px;
 }
-header img {
-  border-radius: var(--radius-small);
-  height: 28px;
-  width: 28px;
+header .rnd {
+  height: 36px;
+  width: 36px;
 }
 #waiting {
   flex: 1;
@@ -26,7 +25,7 @@ header img {
   width: 56px;
 }
 section {
-  padding: 4px 16px 16px;
+  padding: 4px 18px 18px;
 }
 #details {
   max-height: 160px;

@@ -4,12 +4,12 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'"
+      content="default-src 'none'; font-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'"
     />
     <link rel="stylesheet" href="../tokens.css" />
     <link rel="stylesheet" href="../ui.css" />
     <link rel="stylesheet" href="review.css" />
-    <title>Opensky</title>
+    <title>Geeksky</title>
   </head>
   <body>
     <main
@@ -19,7 +19,7 @@
       aria-describedby="details"
     >
       <header>
-        <img alt="" src="../../assets/icon.svg" />
+        <span id="face" class="badge"></span>
         <span id="waiting"></span>
         <canvas id="wave" hidden></canvas>
         <button id="stop" class="rnd stop" type="button">
@@ -43,11 +43,12 @@
         </div>
         <div class="two">
           <button id="cancel" class="btn sec" type="button"></button>
-          <button id="allow" class="btn pri" type="button" disabled></button>
+          <button id="allow" class="btn ask" type="button" disabled></button>
         </div>
         <p id="how"></p>
       </section>
     </main>
+    <script src="../face.js"></script>
     <script src="../wave.js"></script>
     <script src="wave-view.js"></script>
   </body>

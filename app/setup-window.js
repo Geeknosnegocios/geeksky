@@ -8,10 +8,11 @@ const {
 } = require("electron");
 const path = require("node:path");
 const { Speech } = require("./speech");
+const { loudness } = require("./wave");
 const { everywhere } = require("./visibility");
 
 const mac = process.platform === "darwin";
-const size = { width: 720, height: 596 };
+const size = { width: 900, height: 572 };
 const steps = [
   "welcome",
   "mic",
@@ -238,7 +239,9 @@ class Setup {
     this.send("heard", { failed: true, reason });
   }
   audio(bytes) {
-    this.trial?.push(bytes);
+    if (!this.trial) return;
+    this.trial.push(bytes);
+    this.send("level", loudness(bytes));
   }
   stopTrial() {
     this.trialController?.abort();

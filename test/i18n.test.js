@@ -168,7 +168,6 @@ test("data that is shown later is translated too", () => {
   const { tables } = require("../app/i18n");
   const { services, chatModels } = require("../app/ai");
   const { trouble } = require("../app/trouble");
-  const { examples } = require("../app/examples");
   const { permissions } = require("../app/permissions");
   const wayland = { WAYLAND_DISPLAY: "wayland-0" };
   const gnome = permissions("linux", {}, false, wayland, () => true, true);
@@ -180,7 +179,6 @@ test("data that is shown later is translated too", () => {
     ...[...services.flatMap((s) => s.models), ...chatModels].map(
       (m) => m.detail,
     ),
-    ...examples.flatMap(([title, text]) => [title, text]),
   ];
   const messages = [];
   const tr = (text) => (messages.includes(text) || shown.push(text), text);

@@ -1,25 +1,25 @@
 /* The bar and the sheet that opens below it. See design/COMPONENTS.md. */
 #bar {
-  --command-height: 42px;
+  --command-height: 52px;
   border-radius: var(--radius-sheet);
   margin: 0 auto;
   overflow: hidden;
   transition: width var(--motion-move) var(--ease-out);
-  width: 240px;
+  width: 272px;
 }
 #command {
   align-items: center;
   display: flex;
-  gap: 9px;
+  gap: 10px;
   height: var(--command-height);
-  padding: 0 6px 0 7px;
+  padding: 0 8px;
 }
-#command img {
+#face {
   -webkit-app-region: drag;
-  border-radius: var(--radius-small);
-  flex: none;
-  height: 28px;
-  width: 28px;
+}
+#command .rnd:not(#gear) {
+  height: 36px;
+  width: 36px;
 }
 #prompt {
   background: none;
@@ -63,7 +63,7 @@
 }
 /* Always in the Tab order, but it takes no room until it’s needed. */
 #gear {
-  margin-left: -9px;
+  margin-left: -10px;
   opacity: 0;
   overflow: hidden;
   transition:

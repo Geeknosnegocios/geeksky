@@ -5,6 +5,7 @@ const closeReply = $("close-reply");
 let practice = "";
 const lastBarButton = () => ($("go").hidden ? $("gear") : $("go"));
 const wave = new Wave($("wave"));
+const face = new Face($("face"));
 closeReply.append(draw("close"));
 $("go").append(draw("mic"));
 $("stop").append(draw("stop"));
@@ -35,22 +36,22 @@ video.muted = true;
 
 // The window is transparent, so it must never be larger than what is drawn.
 // Grow it before the bar grows and shrink it after, or the edges are cut off.
-let size = { width: 240, height: 42 },
+let size = { width: 272, height: 52 },
   shrink;
 const measure = document.createElement("canvas").getContext("2d");
 function wantedWidth() {
   if (!$("sheet").hidden || !$("settings").hidden) return 352;
   if (mode === "idle" && (!hint || input.value))
-    return over || input.value ? 320 : 240;
-  if (mode === "listening" && !said) return 190;
+    return over || input.value ? 336 : 272;
+  if (mode === "listening" && !said) return 224;
   const style = getComputedStyle(input);
   measure.font = style.font || style.fontSize + " sans-serif";
-  const extra = { listening: 180, paused: 88 + $("carry").offsetWidth };
+  const extra = { listening: 222, paused: 130 + $("carry").offsetWidth };
   return Math.min(
-    400,
+    440,
     Math.max(
       220,
-      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 118),
+      Math.ceil(measure.measureText(said || hint).width) + (extra[mode] || 176),
     ),
   );
 }
@@ -108,6 +109,10 @@ function refresh() {
   closeReply.setAttribute("aria-label", closeReply.title);
   $("words").hidden = idle || (mode === "listening" && !said);
   $("words").textContent = said;
+  face.set(
+    { listening: "listening", working: "thinking", waiting: "asking" }[mode] ||
+      (mode === "done" ? "done" : "idle"),
+  );
   $("rec").hidden = !recording;
   $("wave").hidden = mode !== "listening";
   $("gear").hidden = !idle || !!prefs?.wayland;
@@ -313,6 +318,9 @@ function finish({ kind, text, notice: problem }) {
   }, 2000);
 }
 
+document.onpointermove = (e) => {
+  if (mode === "idle") face.look(e.clientX, e.clientY);
+};
 panel.onmouseenter = () => {
   over = true;
   refresh();
@@ -771,6 +779,11 @@ sky.on("ui", async (name, data) => {
       if (!voice) beginVoice(false, data);
       // Carry on can arrive before the first transcript, with the mic still on.
       else if (mode === "paused") show("listening");
+      break;
+    case "look":
+      // Where the pointer is going, on the same scale as this window.
+      if (mode === "working") face.set("idle");
+      face.look(data.x - window.screenX, data.y - window.screenY);
       break;
     case "review":
       // The question has its own window, right on top of the bar.
