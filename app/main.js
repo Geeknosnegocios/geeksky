@@ -1643,23 +1643,32 @@ const typedDuringVoice = () =>
 const sharesDesk = () => talks(provider()) && !lesson;
 // Checks everything as often as before, with shorter waits in between.
 const hurries = () => sharesDesk() && !config.slow;
-let lastTyped = -Infinity;
-// Wait for a pause in their typing, then act on whatever is in front.
+let lastTyped = -Infinity,
+  barTypedAt = -Infinity;
+// Wait for a pause in their typing or a mouse button to come up, then act on
+// whatever is in front. Someone writing in the bar gets longer to think.
 async function theirTurn(token) {
   if (!driver.strokes) return;
   // Most of the time nobody is typing, and there is nothing to wait for.
-  if (!driver.typing() && performance.now() - lastTyped > 600) return;
+  const inBar = () => bar.isFocused() && performance.now() - barTypedAt < 3000;
+  if (
+    !driver.typing() &&
+    !driver.pressing?.() &&
+    !inBar() &&
+    performance.now() - lastTyped > 600
+  )
+    return;
   let count = driver.strokes();
   let quiet = performance.now();
-  const limit = quiet + 12000;
-  while (performance.now() - quiet < 600) {
+  const limit = quiet + 20000;
+  while (performance.now() - quiet < 600 || inBar()) {
     await delay(60);
     if (token !== epoch) throw Error("Cancelled");
     const now = driver.strokes();
-    if (now !== count || driver.typing()) quiet = performance.now();
+    if (now !== count || driver.typing() || driver.pressing?.())
+      quiet = performance.now();
     count = now;
-    if (performance.now() > limit)
-      throw Error("Paused · Waiting for a new screen.");
+    if (performance.now() > limit) throw Error("Paused · You took control");
   }
 }
 function disarm() {
@@ -1684,6 +1693,11 @@ function arm() {
       try {
         if (voiceHandoff) failed = !(await voiceHandoff);
         if (id !== monitor) return;
+        // They went to another window first. Each step looks for itself.
+        if (failed && sharesDesk()) {
+          failed = false;
+          voiceHandoff = undefined;
+        }
         current = await cursor();
         if (id !== monitor) return;
         movedAway = !ownPointer && moved(current);
@@ -1721,7 +1735,7 @@ function arm() {
       if (
         sharesDesk() &&
         // Until a typed request has left, focusing the bar still holds it.
-        (voice || live?.current) &&
+        (voice || live?.current || !bar.isFocused()) &&
         !failed &&
         !movedAway &&
         (typing || bar.isFocused())
@@ -1729,6 +1743,7 @@ function arm() {
         // Nothing is being sent now. Each step waits for its turn and checks
         // the window by itself.
         if (typing) lastTyped = performance.now();
+        if (typing && bar.isFocused()) barTypedAt = lastTyped;
         voiceStrokes &&= driver.strokes?.();
         return;
       }
@@ -2015,15 +2030,18 @@ async function act(steps, localOnly = false, checkCapture) {
     const token = epoch;
     // Clicking the bar leaves the keyboard there. Give it back first.
     const ready = async () => {
-      if (!sharesDesk() || localOnly) return;
+      if (!free) return;
+      await theirTurn(token);
       if (bar.isFocused()) {
         await release();
         await delay(80);
       }
-      await theirTurn(token);
       if (voiceStrokes != null) voiceStrokes = driver.strokes?.();
       began = performance.now();
+      hands = guard.hands();
     };
+    const free = sharesDesk() && !localOnly;
+    let hands;
     let stuck;
     const watch = () => {
       stuck = setTimeout(() => {
@@ -2034,9 +2052,12 @@ async function act(steps, localOnly = false, checkCapture) {
         stop("That step got stuck. Ask again.");
       }, 30000);
     };
-    if (!steps.some((s) => s.action === "record" || s.text?.length > 300))
-      watch();
-    const run = () => runBatch(steps, localOnly, undefined, checkCapture);
+    const run = () => {
+      // Waiting for the person isn't being stuck.
+      if (!steps.some((s) => s.action === "record" || s.text?.length > 300))
+        watch();
+      return runBatch(steps, localOnly, undefined, checkCapture);
+    };
     return ready()
       .then(run)
       .finally(() => clearTimeout(stuck))
@@ -2055,6 +2076,20 @@ async function act(steps, localOnly = false, checkCapture) {
             "falhou",
             `${names} ${took()} ${known.test(error.message) ? error.message : ""}`,
           );
+          // The person did something in the middle of a step. It wasn't sent, or
+          // only in part, so the AI looks again and carries on.
+          if (
+            free &&
+            token === epoch &&
+            hands &&
+            /^Paused · (The target changed|Waiting for a new screen)/.test(
+              error.message,
+            )
+          ) {
+            const now = guard.hands();
+            if (now.clicks !== hands.clicks || now.strokes !== hands.strokes)
+              throw Error("Paused · You took control");
+          }
           throw error;
         },
       );
@@ -2111,7 +2146,7 @@ async function keyboardTarget(signal, check, expected) {
 // Choosing a screen or pausing ends the previous Windows reader. A picture
 // can't wait for a cold reader, but an input must get a fresh answer. Pausing
 // immediately would close the new reader on every attempt to carry on.
-async function screenForInput(signal) {
+async function screenForInput(signal, free) {
   const starting = windows && guard.access.warm?.(signal);
   if (!starting) return guard.otherScreen();
   const version = barFocusVersion;
@@ -2133,7 +2168,7 @@ async function screenForInput(signal) {
   )
     throw Error("Paused · You took control");
   if (now.strokes !== before.strokes || driver.typing()) {
-    if (!voice) throw Error("Paused · You took control");
+    if (!voice || free) throw Error("Paused · You took control");
     guard.concurrent = true;
   }
   return away;
@@ -2141,7 +2176,11 @@ async function screenForInput(signal) {
 async function execute(steps, localOnly, resolveStep, checkCapture) {
   checkCapture?.();
   if (windowOnly.active) scopedBatch(steps);
-  if (typedDuringVoice()) guard.concurrent = true;
+  // With their own account, a step waits for a pause in the typing instead of
+  // leaving the keyboard to the person for the rest of the request.
+  const free = sharesDesk() && !localOnly && !resolveStep;
+  guard.roams = free;
+  if (!free && typedDuringVoice()) guard.concurrent = true;
   disarm();
   guard.quick = hurries();
   if (!localOnly) shortcuts.reset();
@@ -2150,7 +2189,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
   if (voiceHandoff) {
     const ready = await voiceHandoff;
     signal.throwIfAborted();
-    if (!ready) throw Error("Paused · You took control");
+    if (!ready && !free) throw Error("Paused · You took control");
   }
   const usePixels =
     windows &&
@@ -2250,14 +2289,28 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll";
     physical = pointerInput || ["press", "type", "move", "open"].includes(a);
-    if (voice && ownPointer && driver.typing()) guard.concurrent = true;
+    if (!free && voice && ownPointer && driver.typing())
+      guard.concurrent = true;
+    // The person works in a window on another display. A click on the shared one
+    // brings its window forward, just like on a single display. Keys only follow
+    // once it's there.
+    let beside = false;
     if (split && physical) {
-      away = await screenForInput(signal);
+      away = await screenForInput(signal, free);
       signal.throwIfAborted();
-      if (away == null) throw Error(needsFocus);
+      beside =
+        free &&
+        away !== false &&
+        !windowOnly.active &&
+        (a === "open" || (pointerInput && s.x != null));
+      if (away == null && !beside) throw Error(needsFocus);
       if (pointerInput && s.x == null) checkPoint(last);
     }
-    if (physical && (away || guard.concurrent || guard.backgroundWindow)) {
+    if (
+      physical &&
+      !beside &&
+      (away || (!free && (guard.concurrent || guard.backgroundWindow)))
+    ) {
       if (windowOnly.active || localOnly || a !== "click" || s.x == null)
         throw Error(needsFocus);
       background = true;
@@ -2328,6 +2381,7 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
       : await guard.before(s, check, {
           requireReview: !!resolveStep,
           background,
+          beside,
         });
     if (token !== epoch) throw Error("Cancelled");
     if (windowOnly.active && a === "click" && !before.pressed)
@@ -2716,8 +2770,10 @@ function connect() {
       return isWorkflow(text) ? runWorkflow(text, true) : undefined;
     },
     controlRefs: config.shareControls === true,
-    observe: (frame, share = true) =>
-      guard.observe(frame, share && config.shareControls === true),
+    observe: (frame, share = true) => {
+      guard.roams = sharesDesk();
+      return guard.observe(frame, share && config.shareControls === true);
+    },
     bind: (frame) =>
       bindScreen(frame, {
         guard,
@@ -3015,7 +3071,7 @@ async function startListening(requested, automatic) {
   if (requested !== epoch) return;
   // Windows wouldn't let go of the bar at first. Make sure that the window
   // people came from has the keyboard. A later refocus still interrupts.
-  if (!released) {
+  if (!released && (!sharesDesk() || bar.isFocused())) {
     stop("Paused · Click the window you want to use, then try again.");
     return;
   }
@@ -3500,6 +3556,10 @@ async function run(input, command) {
         window,
         releasing: forced && window ? focusVersion : undefined,
         keys,
+      }).catch((error) => {
+        // Nothing is sent to the desktop yet. They can already go on with
+        // something else, and every step checks again before it acts.
+        if (step || saved || !sharesDesk() || token !== epoch) throw error;
       });
       if (token !== epoch) return;
     }

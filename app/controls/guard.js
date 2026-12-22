@@ -211,6 +211,8 @@ class Guard {
     this.typedBefore = false;
     this.backgroundWindow = this.backgroundAnchor = null;
     this.concurrent = false;
+    // Whether each click may choose another window on the shared display.
+    this.roams = false;
   }
   get signal() {
     return this.controller.signal;
@@ -285,7 +287,7 @@ class Guard {
       )
         return null;
       if (signal.aborted) return null;
-      if (at && found?.window) {
+      if (at && found?.window && !this.roams) {
         this.backgroundWindow ??= found.window;
         if (this.backgroundWindow !== found.window) return null;
         this.backgroundAnchor = at;
@@ -353,6 +355,19 @@ class Guard {
     };
     this.backgroundAnchor = item.target.at;
     return item;
+  }
+  // What a click would reach in whichever window is at that point.
+  async besideItem(step) {
+    const bounds = this.bounds();
+    if (!bounds) stale();
+    const controls = await this.map({
+      at: {
+        x: Math.floor(bounds.x + (step.x * bounds.width) / 1000),
+        y: Math.floor(bounds.y + (step.y * bounds.height) / 1000),
+      },
+    });
+    this.signal.throwIfAborted();
+    return hit(controls, step.x, step.y);
   }
   // Who would get a key now. Only an opaque ID and a place, never a name or text.
   async focused() {
@@ -566,7 +581,7 @@ class Guard {
   async before(
     step,
     check,
-    { requireReview = false, background = false } = {},
+    { requireReview = false, background = false, beside = false } = {},
   ) {
     const { signal, observation, capture } = this;
     this.cached = null;
@@ -598,7 +613,10 @@ class Guard {
       (!centerButton(step, item) || background)
     )
       throw Error(unsupported);
-    if (background) {
+    if (beside && click) {
+      // Its name still decides whether to ask first.
+      item = await this.besideItem(step);
+    } else if (background) {
       // No global pointer fallback, even if the helper times out. A person
       // may have switched apps since the picture, so bind that same button
       // to its original window and hit-test it again without raising it.
@@ -664,7 +682,7 @@ class Guard {
       this.observation = { frame, map: null, focus: seen };
     // A saved sequence can outlive the connection for which someone
     // reduced model prompts. Always review its sensitive steps.
-    const app = review && !background ? this.front() : null;
+    const app = review && !background && !beside ? this.front() : null;
     const kind = review ? cost(step, { item, app }) : null;
     // Clicking Allow, or pressing its shortcut, is the person's doing too, but
     // it changes nothing else.

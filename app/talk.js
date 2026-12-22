@@ -98,9 +98,12 @@ class Talker {
 }
 
 // The screen moved on between the picture and the step. Nothing is wrong, so
-// let it look again. The person taking over is different, and still stops it.
+// let it look again. So it does after the person used the mouse or keyboard in
+// the middle of a step, for longer, because they keep working. Stop still ends it.
 const outdated =
   /^(?:Paused · (?:Waiting for a new screen|The target changed|The pointer moved|Click the window)|Display changed)/;
+
+const theirs = /^Paused · You took control/;
 
 class Conversation extends Subscription {
   constructor(key, callbacks, Transport) {
@@ -141,7 +144,8 @@ class Conversation extends Subscription {
   lookAgain(turn) {
     const { view } = turn;
     const act = view.act.bind(view);
-    let slips = 0;
+    let slips = 0,
+      turns = 0;
     // Runs a whole plan without going back to the AI. Before each further
     // click, look again here and find the same control by name.
     const run = async (steps) => {
@@ -166,10 +170,16 @@ class Conversation extends Subscription {
     view.act = async (steps) => {
       try {
         const result = await run(steps);
-        slips = 0;
+        slips = turns = 0;
         return result;
       } catch (error) {
+        if (theirs.test(error.message)) {
+          if (++turns > 12) throw error;
+          return "The user is also using the computer and did something during a step, so it and later ones may have run only in part. This is fine. Look at the new screen and continue the task from there. Before typing, click the field again.";
+        }
         if (!outdated.test(error.message) || ++slips > 3) throw error;
+        if (error.message.startsWith("Paused · Click the window"))
+          return "The user is typing in another window, so the keys were not sent. Click the field or window you need in the picture first, then type, all in one call.";
         return "The screen changed before a step, so it and later ones may not have run. Nothing is wrong. Look at the new screen and continue the task from there.";
       }
     };

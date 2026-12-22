@@ -273,6 +273,10 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
           config.provider = "chatgpt";
           return run(text);
         },
+        // Their own account, with which people keep using the computer.
+        account() {
+          config.provider = "chatgpt";
+        },
         // The AI gets a picture first.
         async look() {
           const frame = await guard.read();
@@ -1921,4 +1925,104 @@ test("a pause reads the same in every language", async (t) => {
     assert.equal(notice.right.act, "carry");
     assert.doesNotMatch(notice.text, /target|Ask again/);
   }
+});
+
+test("with my own account, using the computer never pauses a request", async (t) => {
+  const desk = working(t);
+  desk.api.account();
+  desk.api.arm();
+  // Before the AI has the request, and long after.
+  desk.down.add(A);
+  await desk.tick();
+  desk.down.delete(A);
+  desk.strokes++;
+  await desk.tick();
+  desk.at = { x: 900, y: 20 };
+  await desk.tick();
+  assert.deepEqual(ends(desk), []);
+});
+
+test("a click right after sending a request to my account doesn’t stop it", async (t) => {
+  for (const mine of [true, false]) {
+    const desk = desktop(t);
+    if (mine) desk.api.account();
+    desk.later(30, () => desk.down.add(1));
+    desk.later(60, () => desk.down.delete(1));
+    await submit(desk, "What is this?");
+    assert.equal(desk.question, mine ? "What is this?" : undefined);
+    assert.deepEqual(ends(desk), mine ? [] : ["paused"]);
+  }
+});
+
+test("a step waits until I stop typing or dragging, then runs", async (t) => {
+  for (const key of [A, 1]) {
+    const desk = working(t);
+    desk.api.account();
+    await desk.api.look();
+    desk.down.add(key);
+    desk.later(2500, () => desk.down.delete(key));
+    desk.onClick = () => desk.frame++;
+    const start = desk.now;
+    await desk.api.act([click]);
+    assert.ok(desk.now - start >= 3000);
+    assert.deepEqual(desk.sent, [["click"]]);
+    assert.deepEqual(ends(desk), []);
+  }
+});
+
+test("clicking elsewhere in the middle of a sentence holds the rest back", async (t) => {
+  const desk = working(t);
+  desk.api.account();
+  await desk.api.look();
+  desk.onClick = () => desk.frame++;
+  desk.onType = (letter) => {
+    if (letter !== "h") return;
+    desk.clicks++;
+    desk.front = "chat";
+  };
+  await assert.rejects(desk.api.act([click, type]), /You took control/);
+  assert.deepEqual(desk.sent, [["click"], ["editor", "h"]]);
+  // The AI hears about it and goes on. Nothing ended.
+  assert.deepEqual(ends(desk), []);
+});
+
+test("on two displays, a click brings its window forward and the keys follow", async (t) => {
+  const desk = twoScreens(t);
+  desk.api.account();
+  desk.driver.move = () => {};
+  desk.snapshot = ({ at } = {}) => {
+    desk.anchor = at;
+    return { window: "video", controls: [] };
+  };
+  await desk.api.look();
+  // Keys alone would land in the notes on the other display.
+  await assert.rejects(desk.api.act([type]), /Click the window/);
+  assert.deepEqual(desk.sent, []);
+  desk.onClick = () => {
+    desk.front = "video";
+    desk.frame++;
+    desk.focused = () => ({
+      window: "video",
+      frame: { x: -1000, y: 0, width: 1000, height: 1000 },
+    });
+  };
+  desk.onType = () => desk.frame++;
+  await desk.api.act([click, type]);
+  assert.deepEqual(desk.sent[0], ["click"]);
+  assert.ok(desk.sent.length > 1);
+  assert.ok(desk.sent.slice(1).every(([window]) => window === "video"));
+  // Nobody could name that spot, so it asked first.
+  assert.ok(desk.asked);
+});
+
+test("on two displays, a button is still named in the question and pressed in place", async (t) => {
+  const desk = twoScreens(t);
+  desk.api.account();
+  await desk.api.look();
+  await desk.api.act([click]);
+  assert.equal(desk.proposal.item.name, "Play");
+  assert.ok(!desk.proposal.app);
+  assert.equal(desk.pressed.length, 1);
+  assert.equal(desk.front, "notes");
+  assert.deepEqual(desk.sent, []);
 });

@@ -75,14 +75,16 @@ test("it doesn't look again forever", async (t) => {
   assert.deepEqual(errors, ["Paused · Waiting for a new screen."]);
 });
 
-test("taking over still stops it", async (t) => {
+test("using the computer meanwhile makes it look again", async (t) => {
   const { gemini, call, errors } = client(async () => {
     throw Error("Paused · You took control");
   });
   t.after(() => gemini.close());
   await gemini.ask("abre o edge");
-  await call("a");
-  assert.deepEqual(errors, ["Paused · You took control"]);
+  const { success, contentItems } = await call("a");
+  assert.equal(success, true);
+  assert.match(contentItems[0].text, /also using the computer/);
+  assert.deepEqual(errors, []);
 });
 
 test("only plain web addresses open, and only searches carry a query", () => {

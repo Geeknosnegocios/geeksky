@@ -233,7 +233,7 @@ test("a late typed command failure cannot stop its replacement", async (t) => {
   assert.deepEqual(errors, ["current", "current after restart"]);
 });
 
-test("only a held Enter waits and takeover prevents dispatch", async (t) => {
+test("only a held Enter waits, and going on elsewhere keeps the request", async (t) => {
   const attempts = [];
   class Client {
     constructor(_, callbacks) {
@@ -262,7 +262,10 @@ test("only a held Enter waits and takeover prevents dispatch", async (t) => {
   const command = loadCommand(t, Client, driver, () => ({ x, y: 0 }));
   change = () => (active = "replacement-window");
   await command({}, "Describe the first picture");
-  assert.deepEqual(attempts, []);
+  // With their own account, people can already use another window. Nothing was
+  // sent to the desktop, and each step checks again.
+  assert.deepEqual(attempts, ["Describe the first picture"]);
+  attempts.length = 0;
   // Only Linux shares one pointer with the person, so only there a moving
   // mouse takes over.
   const shared = process.platform === "linux";

@@ -29,7 +29,7 @@ Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravit
 - **Ctrl + Espaço** abre a barra. Digite o pedido ou clique no microfone e fale.
 - **Converse enquanto ele trabalha.** O que você disser no meio da tarefa entra no próximo passo, e ele responde falando. Em **Configurações → Voz** você escolhe entre 10 vozes ou desliga a fala.
 - **Esc** para tudo na hora. Dizer “pare” também funciona com o microfone ligado.
-- Pode continuar usando o PC. Se você estiver digitando, ele espera uma pausa, olha a tela de novo e continua. Clicou ou digitou bem na hora em que ele age, ele para.
+- Pode continuar usando o PC. Se você estiver digitando, ele espera uma pausa, olha a tela de novo e continua. Se vocês dois agirem ao mesmo tempo, ele olha de novo e segue. O teclado é um só: quando ele precisa digitar, traz a janela dele para a frente. `Esc` para tudo.
 - Antes de enviar, publicar, pagar ou apagar, ele pergunta. Em **Configurações → Perguntar antes** você pode exigir aprovação de cada clique.
 
 **Na hora, sem IA:** “abre o Edge”, “abre o YouTube”, “abre o gerenciador de anúncios”, “nova aba”, “volta”, “atualiza a página”, “desce”.
