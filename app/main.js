@@ -965,6 +965,8 @@ handle("connect", async (choice) => {
   const { connection, model, key = "", address } = choice || {};
   if (typeof key !== "string" || typeof model !== "string")
     throw Error("Choose a model first.");
+  if (connection === "claude" && !claude.included)
+    throw Error("Unknown connection.");
   const same = connection === provider() && config.provider;
   const prepare = () =>
     saveConfig(
