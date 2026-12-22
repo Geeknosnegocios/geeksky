@@ -343,6 +343,7 @@ function problem(message) {
     if (!answered || answered.why === "stop") return;
     return end("notice", unanswered(answered.why, answered.effect, tr));
   }
+  if (/^Paused ·[^“"]*$/.test(original)) note("parou", original);
   if (original === "Paused · You took control")
     return end("paused", tr("Paused. You took over."));
   // There is nothing to carry on, set up or switch to in local-only mode.
@@ -1639,12 +1640,15 @@ let monitor, voiceStrokes;
 // while the model is working, never across our own keys or an approval.
 const typedDuringVoice = () =>
   voiceStrokes != null && driver.strokes() !== voiceStrokes;
-// With their own account, people keep using the computer while it works.
-const sharesDesk = () => talks(provider()) && !lesson;
+// People keep using the computer while it works, whichever AI they chose.
+// `pauseOnInput` in preferences.json brings back the stricter rule.
+const sharesDesk = () => config.pauseOnInput !== true && !lesson;
 // Checks everything as often as before, with shorter waits in between.
-const hurries = () => sharesDesk() && !config.slow;
+const hurries = () => talks(provider()) && !lesson && !config.slow;
 let lastTyped = -Infinity,
-  barTypedAt = -Infinity;
+  barTypedAt = -Infinity,
+  // How often in a row a step met the person's own input.
+  sharedTurns = 0;
 // Wait for a pause in their typing or a mouse button to come up, then act on
 // whatever is in front. Someone writing in the bar gets longer to think.
 async function theirTurn(token) {
@@ -1668,7 +1672,13 @@ async function theirTurn(token) {
     if (now !== count || driver.typing() || driver.pressing?.())
       quiet = performance.now();
     count = now;
-    if (performance.now() > limit) throw Error("Paused · You took control");
+    if (performance.now() > limit) {
+      note(
+        "espera",
+        driver.typing() ? "teclado" : driver.pressing?.() ? "mouse" : "barra",
+      );
+      throw Error("Paused · You took control");
+    }
   }
 }
 function disarm() {
@@ -1734,8 +1744,6 @@ function arm() {
       if (bar.isDestroyed()) return disarm();
       if (
         sharesDesk() &&
-        // Until a typed request has left, focusing the bar still holds it.
-        (voice || live?.current || !bar.isFocused()) &&
         !failed &&
         !movedAway &&
         (typing || bar.isFocused())
@@ -2063,6 +2071,7 @@ async function act(steps, localOnly = false, checkCapture) {
       .finally(() => clearTimeout(stuck))
       .then(
         (result) => {
+          sharedTurns = 0;
           note(
             "fez",
             `${names} ${took()} ${result ? "sem efeito visivel" : ""}`,
@@ -2088,8 +2097,19 @@ async function act(steps, localOnly = false, checkCapture) {
           ) {
             const now = guard.hands();
             if (now.clicks !== hands.clicks || now.strokes !== hands.strokes)
-              throw Error("Paused · You took control");
+              error = Error("Paused · You took control");
           }
+          // An account's own conversation answers this by itself. A live voice
+          // model would take any answer for a finished step.
+          if (
+            free &&
+            token === epoch &&
+            !talks(provider()) &&
+            !isLive(provider()) &&
+            /^Paused · You took control/.test(error.message) &&
+            ++sharedTurns <= 12
+          )
+            return "The user is also using the computer and did something during a step, so it and later ones may have run only in part. Look at the new screen and continue from there. Before typing, click the field again.";
           throw error;
         },
       );
@@ -2294,8 +2314,9 @@ async function execute(steps, localOnly, resolveStep, checkCapture) {
     // The person works in a window on another display. A click on the shared one
     // brings its window forward, just like on a single display. Keys only follow
     // once it's there.
-    let beside = false;
-    if (split && physical) {
+    // Opening an app by name needs no window or key of theirs.
+    let beside = localOnly && a === "open" && sharesDesk();
+    if (split && physical && !beside) {
       away = await screenForInput(signal, free);
       signal.throwIfAborted();
       beside =
@@ -2829,7 +2850,7 @@ function connect() {
         const check = () => {
           if (token !== epoch || bar.isDestroyed() || reviewing())
             throw Error("Cancelled");
-          if (bar.isFocused() || version !== barFocusVersion)
+          if (!sharesDesk() && (bar.isFocused() || version !== barFocusVersion))
             throw Error("Paused · You took control");
         };
         check();
@@ -3512,6 +3533,8 @@ async function run(input, command) {
   if (browserCommand(input))
     return end("note", tr("Type browser commands in the bar."));
   acted = false;
+  sharedTurns = 0;
+  note("pedido", provider());
   if (command === undefined) numbers.clear();
   const step =
     command === undefined
@@ -3558,8 +3581,13 @@ async function run(input, command) {
         keys,
       }).catch((error) => {
         // Nothing is sent to the desktop yet. They can already go on with
-        // something else, and every step checks again before it acts.
-        if (step || saved || !sharesDesk() || token !== epoch) throw error;
+        // something else, and every step checks again before it acts. Only a
+        // command for the window they came from needs that very window.
+        const here =
+          saved ||
+          /click|^(?:press|type|scroll|move|numbers)$/.test(step?.action);
+        note("entrega", here ? "parou" : "seguiu");
+        if (here || !sharesDesk() || token !== epoch) throw error;
       });
       if (token !== epoch) return;
     }
@@ -3686,6 +3714,7 @@ else
     locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
     configPath = path.join(app.getPath("userData"), "preferences.json");
     keepDiary(path.join(app.getPath("userData"), "geeksky.log"));
+    note("inicio", app.getVersion());
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
       driver.portal.token = {

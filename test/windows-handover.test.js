@@ -239,7 +239,7 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
   const load = createRequire(filename);
   const boot = compileFunction(
     readFileSync(filename, "utf8") +
-      `\nconfig = { provider: "google", reviewMode: "all" };
+      `\nconfig = { provider: "google", reviewMode: "all", pauseOnInput: true };
       bar = state.bar;
       locale = state.locale;
       previous = "editor";
@@ -274,8 +274,9 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
           return run(text);
         },
         // Their own account, with which people keep using the computer.
-        account() {
-          config.provider = "chatgpt";
+        account(provider = "chatgpt") {
+          config.provider = provider;
+          config.pauseOnInput = false;
         },
         // The AI gets a picture first.
         async look() {
@@ -2025,4 +2026,70 @@ test("on two displays, a button is still named in the question and pressed in pl
   assert.equal(desk.pressed.length, 1);
   assert.equal(desk.front, "notes");
   assert.deepEqual(desk.sent, []);
+});
+
+test("with an API key or a local model, using the computer doesn’t pause either", async (t) => {
+  for (const provider of ["google", "openrouter", "ollama"]) {
+    const desk = working(t);
+    desk.api.account(provider);
+    desk.api.arm();
+    desk.down.add(A);
+    await desk.tick();
+    desk.down.delete(A);
+    desk.strokes++;
+    await desk.tick();
+    assert.deepEqual(ends(desk), [], provider);
+    // A collision becomes an answer for the AI instead of an error.
+    await desk.api.look();
+    desk.onClick = () => desk.frame++;
+    desk.onType = (letter) => {
+      if (letter === "h") desk.clicks++;
+    };
+    assert.match(await desk.api.act([click, type]), /also using the computer/);
+    assert.deepEqual(desk.sent, [["click"], ["editor", "h"]]);
+  }
+});
+
+test("a live voice model never hears that an interrupted step is done", async (t) => {
+  const desk = working(t);
+  desk.api.account("gemini");
+  await desk.api.look();
+  desk.onClick = () => desk.frame++;
+  desk.onType = () => desk.clicks++;
+  await assert.rejects(desk.api.act([click, type]), /You took control/);
+});
+
+test("a bar that keeps the keyboard doesn’t pause a request", async (t) => {
+  const desk = working(t);
+  desk.api.account();
+  desk.barFocused = true;
+  desk.api.arm();
+  await desk.tick();
+  await desk.tick();
+  assert.deepEqual(ends(desk), []);
+});
+
+test("opening an app by name survives a click elsewhere", async (t) => {
+  for (const mine of [true, false]) {
+    const desk = desktop(t);
+    if (mine) desk.api.account();
+    desk.later(30, () => desk.down.add(1));
+    desk.later(60, () => desk.down.delete(1));
+    await submit(desk, "open chrome");
+    assert.equal(desk.opened.length, mine ? 1 : 0);
+    assert.equal(ends(desk).includes("paused"), !mine);
+  }
+});
+
+test("a key that some program reports as held down doesn’t hold up the work", async (t) => {
+  const desk = working(t);
+  desk.api.account();
+  desk.down.add(0x87); // F24, as macro software likes to use.
+  await desk.api.look();
+  desk.onClick = () => desk.frame++;
+  const start = desk.now;
+  await desk.api.act([click]);
+  assert.ok(desk.now - start < 6000);
+  assert.deepEqual(desk.sent, [["click"]]);
+  assert.deepEqual(ends(desk), []);
 });

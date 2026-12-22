@@ -363,3 +363,31 @@ test("key presses are counted, but not which ones or the modifiers", () => {
   down.add(1);
   assert.equal(strokes(), 3);
 });
+
+test("only a key that stays down look after look counts as stuck", () => {
+  const { windowsKeyboard } = require("../app/input-guard");
+  let time = 0;
+  const down = new Set([65, 13, 17]);
+  const held = windowsKeyboard(
+    (key) => (down.has(key) ? -32768 : 0),
+    () => time,
+  );
+  const look = (ms) => {
+    for (const end = time + ms; time < end; time += 50)
+      for (const key of [65, 13, 17]) held(key);
+  };
+  look(2900);
+  assert.ok(held(65) < 0);
+  look(400);
+  assert.equal(held(65), 0);
+  // Enter and Ctrl change what an input does, so they always count.
+  assert.ok(held(13) < 0 && held(17) < 0);
+  // Once it was up, the next press is a real one.
+  down.delete(65);
+  held(65);
+  down.add(65);
+  assert.ok(held(65) < 0);
+  // Two looks far apart say nothing about the time in between.
+  time += 10000;
+  assert.ok(held(65) < 0);
+});

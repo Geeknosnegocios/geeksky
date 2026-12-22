@@ -61,10 +61,31 @@ function alignWindowsPointer(target, current, screen, move, mode) {
 // A Windows IME or media driver can leave Hangul/Kana or Play/Pause
 // reported down indefinitely. Only discount a state that predates the
 // request. The first release or fresh press ends the exception.
-function windowsKeyboard(read) {
+// Macro software and some keyboards do the same with any key. One that stays
+// down for seconds, look after look, isn't someone typing. Enter, Escape, the
+// mouse buttons and keys that change others always count.
+const never = new Set([1, 2, 4, 5, 6, 13, 27, 16, 17, 18, 91, 92]);
+const canStick = (key) => !never.has(key) && !(key >= 0xa0 && key <= 0xa5);
+function windowsKeyboard(read, now = () => performance.now()) {
   const latched = new Set();
+  const down = new Map();
+  function stuck(key, state) {
+    if (!canStick(key)) return false;
+    if (state >= 0) return (down.delete(key), false);
+    const at = now();
+    const seen = down.get(key);
+    // Without looks in between, it may be a second press.
+    if (!seen || (!seen.stuck && at - seen.last > 500))
+      down.set(key, { first: at, last: at });
+    else {
+      seen.last = at;
+      seen.stuck ||= at - seen.first > 3000;
+    }
+    return !!down.get(key).stuck;
+  }
   function held(key) {
     const state = read(key);
+    if (stuck(key, state)) return 0;
     if (!latched.has(key)) return state;
     if (state < 0 && !(state & 1)) return 0;
     latched.delete(key);
