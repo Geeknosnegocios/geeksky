@@ -15,7 +15,12 @@ Controle o Windows por voz ou texto com o **Gemini da sua conta Google**. Você 
 
 O reconhecimento de voz já vem dentro. A voz do Geeksky (400 MB) baixa sozinha em segundo plano; até lá, fala a voz do Windows. O **Antigravity CLI**, programa oficial do Google que guarda o seu login, é instalado sozinho nessa etapa se faltar, sob os termos do Google.
 
-Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravity. Dá para usar também ChatGPT, chave de API ou servidor próprio.
+Funciona com conta Google pessoal, dentro dos limites do seu plano no Antigravity. Na mesma tela, ou depois em **Configurações → Sua IA**, você pode escolher:
+
+- **ChatGPT**, entrando com a sua conta. Usa o seu plano.
+- **Rodar neste PC**, com um modelo de 1,9 GB. Grátis e sem mandar nada para fora, bom para perguntas e passos simples. Pede 8 GB de memória.
+- **Chave de API**: OpenAI, Google, OpenRouter e outros. Para usar o Claude, vá por aqui, com o OpenRouter.
+- **Seu próprio servidor**, como Ollama ou LM Studio.
 
 ## Usar
 
@@ -32,7 +37,7 @@ Exemplos: “abre a calculadora”, “onde eu ligo as legendas?”, “preenche
 | O quê | Para onde |
 | --- | --- |
 | Sua voz | Fica no seu computador. O Whisper, incluído, transforma em texto. Se o PC já tiver placa NVIDIA, `faster-whisper` e o modelo large-v3-turbo, ele usa esses |
-| Seus pedidos e os prints da tela | Google, pelo Antigravity, enquanto ele trabalha |
+| Seus pedidos e os prints da tela | A IA que você escolheu (Google, OpenAI ou outra), enquanto ele trabalha. No modelo local, ficam no seu PC |
 | A fala do Geeksky | É gerada no seu computador, sem internet |
 | Seu login do Google | Fica no Antigravity. O Geeksky não lê nem guarda |
 
@@ -55,7 +60,7 @@ npm start
 
 A voz local precisa dos arquivos em `vendor/whisper` (`npm run whisper` compila, com CMake e Visual Studio Build Tools). Sem eles, use por texto. Testes: `npm test`. Instalador: `npm run installer` (use uma pasta de caminho curto).
 
-A ligação com o Google está em [`app/antigravity.js`](app/antigravity.js): o Geeksky abre o Antigravity oficial, sem modificar, pela interface ACP dele e oferece uma única ferramenta, a de controlar a tela.
+A ligação com o Claude Code (`app/claude.js`) vem desligada, porque a Anthropic não permite que apps de terceiros ofereçam login do Claude.ai. A ligação com o Google está em [`app/antigravity.js`](app/antigravity.js): o Geeksky abre o Antigravity oficial, sem modificar, pela interface ACP dele e oferece uma única ferramenta, a de controlar a tela.
 
 ## Créditos
 

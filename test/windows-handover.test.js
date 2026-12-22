@@ -198,8 +198,9 @@ function desktop(t, { locale = "en", gap = 8, access } = {}) {
       letGo: (...args) => visibility.letGo(...args, "win32"),
     },
     "./updates": { Updates: class {} },
-    "./codex": {
-      Subscription: class {
+    "./talk": {
+      Conversation: class {},
+      ChatGptAccount: class {
         async ask(text) {
           state.question = text;
         }

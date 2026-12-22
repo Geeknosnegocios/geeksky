@@ -1,7 +1,7 @@
 {
   "name": "geeksky",
   "productName": "Geeksky",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "description": "Controle seu computador por voz ou texto com o Gemini da sua conta Google",
   "author": "Geek nos Negócios",
@@ -92,6 +92,14 @@
             "whisper-server.exe",
             "whisper-server-compat.exe",
             "ggml-base-q5_1.bin",
+            "LICENSE"
+          ]
+        },
+        {
+          "from": "vendor/llama/win-${arch}",
+          "to": "llama",
+          "filter": [
+            "llama-server.exe",
             "LICENSE"
           ]
         }
@@ -189,5 +197,8 @@
   },
   "contributors": [
     "Saad Kamal and Opensky contributors (https://github.com/saadkamal/opensky)"
-  ]
+  ],
+  "geeksky": {
+    "claudeCode": false
+  }
 }

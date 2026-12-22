@@ -16,7 +16,7 @@ for (const [platform, key] of [
 ]) {
   const folders = {
     whisper: files(platform),
-    ...(platform === "win32" ? {} : { llama: [program(platform), "LICENSE"] }),
+    llama: [program(platform), "LICENSE"],
   };
   test(`${key} packages only the expected speech and model files`, (t) => {
     const root = fs.mkdtempSync(join(tmpdir(), "opensky-programs-"));

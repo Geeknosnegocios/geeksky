@@ -1,5 +1,40 @@
 // Brazilian Portuguese. Missing entries fall back to English.
 const portuguese = {
+  "Use Claude": "Usar o Claude",
+  "Uses the Claude Code you’re signed in to": "Usa o Claude Code deste PC",
+  "Claude isn’t connected yet": "O Claude ainda não está conectado",
+  "Find Claude Code": "Encontrar o Claude Code",
+  "Geeksky uses it as it is and never sees your sign-in":
+    "O Geeksky usa ele como está e nunca vê seu login",
+  "Connecting Claude": "Conectando o Claude",
+  "Claude is connected": "O Claude está conectado",
+  "Your screen pictures and requests go to Anthropic while Geeksky works. Your voice stays on {computer}.":
+    "Os prints da sua tela e seus pedidos vão para a Anthropic enquanto o Geeksky trabalha. Sua voz fica {computer}.",
+  "Claude needs you to sign in": "O Claude precisa que você entre",
+  "Open Claude Code, sign in there, then try again.":
+    "Abra o Claude Code, entre na sua conta por lá e tente de novo.",
+  "Connecting to Claude…": "Conectando ao Claude…",
+  "Connecting to Claude": "Conectando ao Claude",
+  "Claude usage limit reached.": "Você chegou ao limite do Claude.",
+  "Claude couldn’t finish. Try again.":
+    "O Claude não conseguiu terminar. Tente de novo.",
+  "Could not start Claude Code.": "Não foi possível iniciar o Claude Code.",
+  "Claude Code stopped. Try again.": "O Claude Code parou. Tente de novo.",
+  "Good at questions and simple steps. ChatGPT does better at longer tasks.":
+    "Bom para perguntas e passos simples. O ChatGPT vai melhor em tarefas longas.",
+  "This needs the Geeksky app for macOS or Windows. Connect Ollama or another server instead.":
+    "Isto precisa do instalador do Geeksky. Conecte o Ollama ou outro servidor.",
+  "This model needs more memory than {computer} has. ChatGPT or an API key works well here.":
+    "Este modelo precisa de mais memória do que há {computer}. O ChatGPT ou uma chave de API funciona bem.",
+  "The model isn’t here yet": "O modelo ainda não chegou",
+  "The download needs to finish first. Quick commands already work.":
+    "O download precisa terminar. Os comandos rápidos já funcionam.",
+  "Open the download": "Abrir o download",
+  "The model on {computer} stopped": "O modelo que roda {computer} parou",
+  "Closing other large apps can help. Quick commands still work.":
+    "Fechar outros apps pesados pode ajudar. Os comandos rápidos continuam funcionando.",
+  "Private and free. One 1.9 GB download.": "Grátis e privado. Baixa 1,9 GB",
+  "Keep it on {computer}": "Rodar {computer}",
   "That step got stuck. Ask again.": "Esse passo travou. Peça de novo.",
   "I stopped. Click the microphone and tell me again.":
     "Parei. Clica no microfone e me fala de novo.",
@@ -492,8 +527,7 @@ const portuguese = {
   "API key": "Chave de API",
   "OpenAI, Google, OpenRouter, Vercel and more":
     "OpenAI, Google, OpenRouter, Vercel e mais",
-  "OpenAI, Google, OpenRouter, Vercel and more.":
-    "OpenAI, Google, OpenRouter, Vercel e mais.",
+  "OpenAI, Google, OpenRouter, Vercel and more.": "OpenAI, OpenRouter e outros",
   "Your own server": "Seu próprio servidor",
   "On your network or online": "Na sua rede ou online",
   "Your current AI stays connected until the new one works.":
@@ -664,9 +698,9 @@ const portuguese = {
     "Entre com a conta que você já tem. Os pedidos contam no seu plano.",
   "Best for most people": "Melhor para a maioria",
   "Use an API key": "Usar uma chave de API",
-  "Connect your own server": "Conectar seu próprio servidor",
+  "Connect your own server": "Usar meu servidor",
   "On your network or online, if it’s OpenAI compatible.":
-    "Na sua rede ou online, se for compatível com a OpenAI.",
+    "Ollama, LM Studio e outros",
   "Keep {service}": "Manter {service}",
   "Decide later": "Decidir depois",
   "Only when it matters": "Só quando importa",

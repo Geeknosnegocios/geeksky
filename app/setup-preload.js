@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld("sky", {
         "connect",
         "account",
         "google",
+        "claude",
         "connector",
         "onDevice",
         "permissions",

@@ -99,7 +99,7 @@ function aiLine() {
 }
 function aiStatus() {
   const id = prefs.provider;
-  if (["chatgpt", "antigravity"].includes(id)) return tr("Signed in");
+  if (talks(id)) return tr("Signed in");
   if (["here", "ollama", "studio", "minicpm"].includes(id))
     return tr("On {computer}", { computer: here() });
   const saved = prefs.credentials[id];
@@ -112,29 +112,15 @@ function aiStatus() {
 // conversation, so only there it's a choice.
 function hearing() {
   const computer = { computer: here() };
-  if (prefs.provider !== "chatgpt")
-    return tip(
-      prefs.hears === "ai"
-        ? tr("{service} hears you directly while you talk.", {
-            service: tr(serviceName(prefs.provider)),
-          })
-        : tr(
-            "Speech is turned into text on {computer}. The sound is never saved or sent.",
-            computer,
-          ),
-    );
-  return (
-    prefs.voice &&
-    toggles(
-      tr("Turn speech into text on {computer}", computer),
-      tr(
-        prefs.hears === "here"
-          ? "The sound is never saved or sent"
-          : "Off. ChatGPT hears you directly.",
-      ),
-      prefs.hears === "here",
-      attempt((on) => set("localVoice", on)),
-    )
+  return tip(
+    prefs.hears === "ai"
+      ? tr("{service} hears you directly while you talk.", {
+          service: tr(serviceName(prefs.provider)),
+        })
+      : tr(
+          "Speech is turned into text on {computer}. The sound is never saved or sent.",
+          computer,
+        ),
   );
 }
 const connect = async (connection, model) => {
@@ -256,13 +242,16 @@ const pages = {
     const service = serviceFor(prefs.provider);
     const chat = prefs.provider === "chatgpt";
     const google = prefs.provider === "antigravity";
-    const list = google
-      ? googleModels.map((m) => ({ ...m, connection: "antigravity" }))
-      : chat
-        ? chatModels.map((m) => ({ ...m, connection: "chatgpt" }))
-        : (service?.models || []).filter(
-            (m) => !m.live || m.id === prefs.model,
-          );
+    const list =
+      prefs.provider === "claude"
+        ? claudeModels.map((m) => ({ ...m, connection: "claude" }))
+        : google
+          ? googleModels.map((m) => ({ ...m, connection: "antigravity" }))
+          : chat
+            ? chatModels.map((m) => ({ ...m, connection: "chatgpt" }))
+            : (service?.models || []).filter(
+                (m) => !m.live || m.id === prefs.model,
+              );
     const current = prefs.provider + " " + prefs.model;
     const key = (m) => m.connection + " " + m.id;
     if (prefs.model && !list.some((m) => key(m) === current))
@@ -401,6 +390,17 @@ const pages = {
         setup("google"),
       ),
       opens("ChatGPT", tr("Uses the plan you already have"), setup("chatgpt")),
+      prefs.claudeCode &&
+        opens(
+          "Claude",
+          tr("Uses the Claude Code you’re signed in to"),
+          setup("claude"),
+        ),
+      opens(
+        tr("On {computer}", { computer: here() }),
+        tr("Private and free. One 1.9 GB download."),
+        setup("local"),
+      ),
       router,
       opens(
         tr("API key"),
@@ -436,7 +436,7 @@ const pages = {
           attempt((on) => set("autoListen", on)),
         ),
       prefs.voice &&
-        prefs.provider === "antigravity" &&
+        !isLive(prefs.provider) &&
         toggles(
           tr("Talk back while it works"),
           tr("You can keep talking. Say “stop” to end the task."),
@@ -444,7 +444,7 @@ const pages = {
           attempt((on) => set("speak", on)),
         ),
       prefs.voice &&
-        prefs.provider === "antigravity" &&
+        !isLive(prefs.provider) &&
         prefs.speak !== false &&
         section("speaker", tr("Geeksky’s voice"), speakerName(prefs.voiceName)),
       hearing(),
@@ -1006,7 +1006,7 @@ sky
       !saved.startedAtLogin &&
       saved.onboarded &&
       !saved.autoListen &&
-      ["chatgpt", "antigravity"].includes(saved.provider)
+      talks(saved.provider)
     )
       sky.send("warm");
     settled = true;

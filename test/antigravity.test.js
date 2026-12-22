@@ -5,12 +5,11 @@ const { PassThrough } = require("node:stream");
 const {
   Antigravity,
   GeminiAccount,
-  Talker,
-  ToolServer,
   geminiModels,
   install,
-  untilNextLook,
 } = require("../app/antigravity");
+const { ToolServer } = require("../app/tool-agent");
+const { Talker, untilNextLook } = require("../app/talk");
 const { named } = require("../app/controls/cost");
 const { spokenStop } = require("../app/languages");
 const { spokenAnswer } = require("../app/controls/answer");
@@ -188,22 +187,24 @@ test("a click planned after typing waits for a new screen", async (t) => {
     click,
     type,
   ]);
-  const { client } = agent(t);
-  await client.open(tool, "rules");
-  let event;
-  client.onEvent = (e) => (event = e);
-  await client.request("turn/start", { input: [{ type: "text", text: "oi" }] });
-  await wait();
-  const call = client.tools.call("desktop", { steps: [click, type, click] });
-  assert.equal(event.params.arguments.steps.length, 2);
-  client.send({
-    id: event.id,
-    result: {
-      success: true,
-      contentItems: [{ type: "inputText", text: "ok" }],
+  const { client, log } = conversation(t);
+  await client.ask("preenche");
+  const steps = [click, type, { ...click, x: 2 }].map((s) => ({
+    ...s,
+    effect: "none",
+  }));
+  await client.receive({
+    id: "c1",
+    method: "item/tool/call",
+    params: {
+      threadId: "s1",
+      turnId: client.current.id,
+      tool: "desktop",
+      arguments: { steps },
     },
   });
-  assert.match((await call).content[0].text, /first 2 step/);
+  const [, sent] = log.find(([name]) => name === "send");
+  assert.match(sent.result.contentItems[0].text, /first 2 step/);
 });
 
 // Drives the account client by hand, with no program behind it.

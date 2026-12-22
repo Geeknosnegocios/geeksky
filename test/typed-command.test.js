@@ -98,6 +98,7 @@ function loadCommand(t, Client, driver = {}, cursor, options = {}) {
     slots: {},
   });
   stub("../app/codex", { Subscription: Client });
+  stub("../app/talk", { ChatGptAccount: Client, Conversation: class {} });
   const main = require.resolve("../app/main");
   // A real command must come from the bar's main frame.
   const ends = new EventEmitter();

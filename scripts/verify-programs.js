@@ -9,8 +9,7 @@ const { program } = require("../app/on-device");
 function verifyPrograms(root, platform, digest = modelDigest) {
   const folders = {
     whisper: files(platform),
-    // The Windows installer leaves out the on-device model.
-    ...(platform === "win32" ? {} : { llama: [program(platform), "LICENSE"] }),
+    llama: [program(platform), "LICENSE"],
   };
   for (const [name, expected] of Object.entries(folders)) {
     const dir = join(root, name);

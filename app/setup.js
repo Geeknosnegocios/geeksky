@@ -33,6 +33,7 @@ const heights = {
   ai: 0.24,
   google: 0.24,
   chatgpt: 0.24,
+  claude: 0.24,
   local: 0.24,
   key: 0.24,
   server: 0.24,
@@ -54,6 +55,7 @@ const place = {
   voice: "mic",
   google: "ai",
   chatgpt: "ai",
+  claude: "ai",
   local: "ai",
   key: "ai",
   server: "ai",
@@ -316,7 +318,7 @@ const screens = {
       ),
       h(
         ".ways.in.d2",
-        null,
+        { style: `--ways:${prefs.claudeCode ? 5 : 4}` },
         way(
           "big",
           "chat",
@@ -331,6 +333,21 @@ const screens = {
           tr("Use ChatGPT"),
           tr("Uses the plan you already have"),
           "chatgpt",
+        ),
+        prefs.claudeCode &&
+          way(
+            "",
+            "chat",
+            tr("Use Claude"),
+            tr("Uses the Claude Code you’re signed in to"),
+            "claude",
+          ),
+        way(
+          "",
+          "here",
+          tr("Keep it on {computer}", { computer: here() }),
+          tr("Private and free. One 1.9 GB download."),
+          "local",
         ),
         way(
           "",
@@ -459,6 +476,56 @@ const screens = {
       next.focus();
     } catch (error) {
       if (current()) go("google", reason(error));
+    }
+  },
+  async claude() {
+    if (trouble) {
+      show(
+        copy(
+          tr("Claude isn’t connected yet"),
+          tr("Nothing has changed. You can try again or choose another way."),
+          true,
+        ),
+        h(".card.in.d2", null, line("no", tr("Find Claude Code"), tr(trouble))),
+        foot(
+          link(tr("Choose another way"), () => go("ai")),
+          primary(tr("Try again"), () => go("claude")),
+        ),
+      );
+      return;
+    }
+    const find = line(
+      "go",
+      tr("Find Claude Code"),
+      tr("Geeksky uses it as it is and never sees your sign-in"),
+    );
+    const next = primary(tr("Continue"), after, { disabled: true });
+    show(
+      copy(
+        tr("Connecting Claude"),
+        tr(
+          "Your screen pictures and requests go to Anthropic while Geeksky works. Your voice stays on {computer}.",
+          { computer: here() },
+        ),
+        true,
+      ),
+      h(".card.in.d2", null, find),
+      foot(next),
+    );
+    const mine = token;
+    const current = () => mine === token;
+    try {
+      const [{ id }] = await sky.invoke("claude");
+      if (!current()) return;
+      prefs = await sky.invoke("connect", { connection: "claude", model: id });
+      if (!current()) return;
+      find.state("ok", modelName(id));
+      sky.invoke("google", "voice");
+      view.querySelector("h1").textContent = tr("Claude is connected");
+      next.disabled = false;
+      next.focus();
+    } catch (error) {
+      if (current()) go("claude", reason(error));
     }
   },
   async chatgpt() {

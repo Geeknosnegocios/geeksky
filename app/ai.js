@@ -153,6 +153,21 @@ const googleModels = [
     detail: "More capable. Takes longer.",
   },
 ];
+const claudeModels = [
+  {
+    id: "sonnet",
+    name: "Claude Sonnet",
+    detail: "Quick, and sees your screen well.",
+  },
+  {
+    id: "opus",
+    name: "Claude Opus",
+    detail: "Better at long tasks. Uses more of your plan.",
+  },
+];
+// These use the plan someone already has, and talk while they work.
+const talks = (connection) =>
+  ["antigravity", "chatgpt", "claude"].includes(connection);
 const chatModels = [
   {
     id: "gpt-6.1-terra",
@@ -185,6 +200,7 @@ const serviceFor = (connection) =>
 const own = {
   chatgpt: "ChatGPT",
   antigravity: "Google",
+  claude: "Claude",
   custom: "Your server",
   ollama: "Ollama",
   studio: "MonstarX Studio",
@@ -197,6 +213,7 @@ const known = [
   ...services.flatMap((s) => s.models),
   ...chatModels,
   ...googleModels,
+  ...claudeModels,
   { id: "qwen3-vl-2b", name: "Qwen3-VL 2B" },
 ];
 const modelName = (id) => known.find((m) => m.id === id)?.name || id || "";
@@ -215,6 +232,8 @@ if (typeof module !== "undefined")
     browsable,
     chatModels,
     googleModels,
+    claudeModels,
+    talks,
     recognize,
     serviceFor,
     serviceName,

@@ -68,8 +68,10 @@ const {
   GpuWhisper,
   findGpuWhisper,
 } = require("./whisper");
-const { Subscription, Server } = require("./codex");
+const { Server } = require("./codex");
 const antigravity = require("./antigravity");
+const claude = require("./claude");
+const { ChatGptAccount } = require("./talk");
 const { keepDiary, note } = require("./diary");
 const { Voices, names: voiceNames, standard } = require("./voices");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
@@ -101,7 +103,7 @@ const { computerCheck, desktopCommand } = require("./diagnostics");
 const { setOption } = require("./options");
 const { checkKey, inspectServer, localServer } = require("./connections");
 const { trouble, unanswered, unsure } = require("./trouble");
-const { serviceName, isLive } = require("./ai");
+const { serviceName, isLive, talks } = require("./ai");
 const { Hotkey, labels } = require("./hotkey");
 const { useConnectorFolder, installConnector } = require("./connector");
 const codex = require("./codex");
@@ -792,6 +794,7 @@ function settings() {
     startAtLoginError: loginStatus.error,
     startedAtLogin,
     voice: config.voice !== false,
+    claudeCode: claude.included,
     speak: config.speak !== false,
     voiceName: voiceName(),
     voiceNames,
@@ -811,11 +814,7 @@ function settings() {
 }
 function hearsDirectly() {
   const id = provider();
-  return (
-    isLive(id) ||
-    (id === "openrouter" && !!config.routerAudio) ||
-    (id === "chatgpt" && !config.localVoice)
-  );
+  return isLive(id) || (id === "openrouter" && !!config.routerAudio) || false;
 }
 function refreshSettings() {
   if (waylandOnly) return;
@@ -846,6 +845,7 @@ setupHandler("set", (event, name, value) => {
   return change(name, value);
 });
 handle("account", (login) => account(login === true));
+handle("claude", () => claude.claudeAccount());
 handle("google", (action) => {
   if (action === "voice") {
     readyVoice();
@@ -978,9 +978,7 @@ handle("connect", async (choice) => {
         preferences: config.preferences || "",
         reviewMode: reviewMode(),
         // The pictures already go to Google. Names save it a trip per step.
-        shareControls: same
-          ? config.shareControls
-          : connection === "antigravity",
+        shareControls: same ? config.shareControls : talks(connection),
       },
       safeStorage,
       providerEnv,
@@ -991,7 +989,7 @@ handle("connect", async (choice) => {
   const secret = readKey(connection, next, safeStorage, providerEnv);
   // Setup chooses from the signed-in catalog. A ChatGPT shortcut in
   // Settings can name a model this account doesn't offer.
-  const checkModel = same && ["chatgpt", "antigravity"].includes(connection);
+  const checkModel = same && talks(connection);
   // Setup tests the selection before sending the address. More models in
   // Settings reuses the saved address and has only fetched the catalogue.
   const checkLocal =
@@ -1006,15 +1004,19 @@ handle("connect", async (choice) => {
   ) {
     try {
       if (checkModel) {
-        const google = connection === "antigravity";
-        const available = google
-          ? await antigravity.geminiAccount(false)
-          : await account(false);
+        const accounts = {
+          antigravity: () => antigravity.geminiAccount(false),
+          claude: () => claude.claudeAccount(),
+          chatgpt: () => account(false),
+        };
+        const available = await accounts[connection]();
         if (!available.some((m) => m.id === model))
           throw Error(
-            google
-              ? "Select an available Gemini model in Settings."
-              : "Select an available ChatGPT vision model in Settings.",
+            {
+              antigravity: "Select an available Gemini model in Settings.",
+              claude: "Select an available Claude model in Settings.",
+            }[connection] ||
+              "Select an available ChatGPT vision model in Settings.",
           );
       } else if (checkLocal) {
         const { models } = await inspectServer(
@@ -1099,6 +1101,7 @@ handle("models", async () => {
       deepseekModels(readKey("deepseek", config, safeStorage, providerEnv)),
     chatgpt: () => account(false),
     antigravity: () => antigravity.geminiAccount(false),
+    claude: () => claude.claudeAccount(),
     ollama: async () =>
       (await discover("ollama", fetch, false)).models.map((id) => ({ id })),
     custom: async () =>
@@ -1327,10 +1330,8 @@ async function show({ listen = true } = {}) {
   guard.access.warm?.();
   ui("focus");
   // Signing in to the connection takes seconds. Start before they ask.
-  if (provider() === "antigravity") {
-    warm();
-    readyVoice();
-  }
+  if (talks(provider())) warm();
+  readyVoice();
   if (waylandOnly && previous?.error) problem(previous.error.message);
   tellNews();
   if (opened && !busy && !voice && !windowOnly.active) ui("opened");
@@ -1616,8 +1617,8 @@ let monitor, voiceStrokes;
 // while the model is working, never across our own keys or an approval.
 const typedDuringVoice = () =>
   voiceStrokes != null && driver.strokes() !== voiceStrokes;
-// With the Google account, people keep using the computer while it works.
-const sharesDesk = () => provider() === "antigravity" && !lesson;
+// With their own account, people keep using the computer while it works.
+const sharesDesk = () => talks(provider()) && !lesson;
 // Wait for a pause in their typing, then act on whatever is in front.
 async function theirTurn(token) {
   if (!driver.strokes) return;
@@ -1692,6 +1693,8 @@ function arm() {
       if (bar.isDestroyed()) return disarm();
       if (
         sharesDesk() &&
+        // Until a typed request has left, focusing the bar still holds it.
+        (voice || live?.current) &&
         !failed &&
         !movedAway &&
         (typing || bar.isFocused())
@@ -1940,6 +1943,7 @@ const steps = {
   "Checking…": "Checking the result",
   "Connecting to ChatGPT…": "Connecting to ChatGPT",
   "Connecting to Google…": "Connecting to Google",
+  "Connecting to Claude…": "Connecting to Claude",
 };
 function progress(text) {
   if (text === "Listening…") return ui("listening");
@@ -2595,7 +2599,8 @@ function connect() {
   if (slots[mode] && mode !== "custom" && !key)
     throw Error("Check your " + serviceName(mode) + " API key.");
   const Client = {
-    chatgpt: Subscription,
+    chatgpt: ChatGptAccount,
+    claude: claude.ClaudeAccount,
     antigravity: antigravity.GeminiAccount,
     openai: OpenAI,
     google: Google,
@@ -2634,7 +2639,7 @@ function connect() {
       refreshSettings();
     },
     audioEnabled: !!config.routerAudio,
-    localVoice: mode === "chatgpt" && !!config.localVoice,
+    localVoice: mode === "chatgpt",
     language: languageCode(config.language),
     preferences: [
       languageInstructions(config.language),
@@ -2705,15 +2710,17 @@ function connect() {
       return act(steps);
     },
     // After doing something, a few words are enough. An answer stays open.
-    done: (message) =>
-      message.startsWith("Paused · ")
+    done: (message) => {
+      if (!talks(mode) && !isLive(mode)) say(message.slice(0, 400));
+      return message.startsWith("Paused · ")
         ? stop(message)
         : finish(
             tr(message),
             acted && message.length <= 48 && !/[\n?]/.test(message)
               ? "done"
               : "reply",
-          ),
+          );
+    },
     missed: () => finish(tr("Didn’t catch that. Try again?"), "missed"),
     preview: () => visibility?.restore(),
     // A local model can take up to two minutes per picture. Bring back only
@@ -2857,8 +2864,8 @@ function hush() {
 }
 // Fetches the voice for people who are going to hear it.
 function readyVoice() {
-  if (config.voice === false || config.speak === false) return;
-  if (provider() !== "antigravity" || voiceName() === "system") return;
+  if (!voices || config.voice === false || config.speak === false) return;
+  if (isLive(provider()) || voiceName() === "system") return;
   if (voices.complete()) voices.start();
   else voices.get()?.then(() => voices.start());
 }
@@ -2986,7 +2993,7 @@ function warm() {
     lesson ||
     waylandOnly ||
     !configured() ||
-    !["chatgpt", "antigravity"].includes(provider()) ||
+    !talks(provider()) ||
     live ||
     busy ||
     voice
@@ -3008,7 +3015,7 @@ function warm() {
           live = null;
         }
       },
-      provider() === "antigravity" ? 600000 : 90000,
+      provider() === "chatgpt" ? 90000 : 600000,
     );
   } catch {
     // Reported when they send the request.

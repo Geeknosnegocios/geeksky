@@ -91,6 +91,7 @@ const defaults = {
   minicpm: "MiniCPM-o 4.5",
   chatgpt: "",
   antigravity: "",
+  claude: "sonnet",
 };
 
 // Keep existing fallback priority so adding another key does not reroute requests.

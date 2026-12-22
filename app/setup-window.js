@@ -19,6 +19,7 @@ const steps = [
   "ai",
   "google",
   "chatgpt",
+  "claude",
   "local",
   "key",
   "server",
